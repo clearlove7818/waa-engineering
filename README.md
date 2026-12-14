@@ -7,7 +7,7 @@
 
 规则守下限，方法交给模型。`waa-engineering` 是面向多客户端的标准 Agent Skills 公共仓库，以零脚本、零 Hook、零后台循环的纯指令形态提供**四项独立技能（1 自动 + 3 手动三锁）**，分别负责「工程规划、实施、深模块重构与受控子代理协同」「只读交付验收与全仓独立体检」「单责脱敏经验卡记录」及「物理队列复盘演进与新设备一键建库」，让不读源码的产品或项目负责人也能直接通过六维自然语言抓手掌控工程交付与独立核验。
 
-当前候选态状态、四项技能验证边界与上游基线统一维护于 [全局基线与当前状态](#baseline)；如果你不看源码、希望直接复制 6 大协同抓手积木 Prompt 与日常话术上手使用，请先阅读本活文档树的零代码专题分枝 [小白使用教程](docs/使用教程.md)。
+当前发布状态、四项技能验证边界与上游基线统一维护于 [全局基线与当前状态](#baseline)；如果你不看源码、希望直接复制 6 大协同抓手积木 Prompt 与日常话术上手使用，请先阅读本活文档树的零代码专题分枝 [小白使用教程](docs/使用教程.md)。
 
 > **English Summary**: `waa-engineering` packages four independent, standalone-installable Agent Skills under the standard multi-client `skills/<skill-name>/` layout — `waa-engineering` (sole auto + manual planning, implementation, deep-module consolidation, six-dimensional collaboration, and `N/K`-governed worker review), `waa-engineering-review` (triple-locked manual read-only delivery acceptance and cold whole-repo/module health audit with zero vault access), `waa-engineering-capture` (triple-locked manual single-responsibility experience card recorder), and `waa-engineering-evolve` (triple-locked manual retrospective, physical-folder recoverable archiving, and zero-transfer fresh-machine library bootstrap) — compatible with Claude Code, Codex, OpenCode, and Antigravity with zero bundled scripts, hooks, or background loops (solo usage needs no external skill; actual subagent delegation requires an available, task-authorized `waa-agent-delegation` skill).
 
@@ -16,17 +16,17 @@
 
 本节为全树唯一全局基线槽，其余分枝与文档只引用 `#baseline` 而不复写版本横幅或基线表。
 
-- **当前代码与发布基线**：**在途／本地候选态（v0.4）**——已完成四项技能拆分（1 自动 + 3 手动三锁）、`Engineering` 内置按需复核清单与六维人机协同调度、以及物理经验库（`01-待复盘 / 02-已归结 / 03-演进记录 / 模板`）重构；**已完成本地隔离验证**（v0.4 全仓静态全检、三处模板逐字节一致校验、第 1–4 关隔离行为回归含发布前独立验收修复及针对手动 `Review` / `Capture` / `Evolve` 与高风险 `Engineering` 的定向回归，以及本机 Antigravity 提及防误触与静态回退探针）；Claude Code、Codex（ChatGPT 桌面端）、OpenCode、Antigravity CLI 四端真机安装挂载、真实发现与同步路径核验、中文点名与原生显式入口、实际加载版本指纹与子代理隔离实测，以及上架后的完整 `2/6` 次候选升级回放与 GitHub 远端推送，**待四端真机预验与另行授权**。
+- **当前代码与发布基线**：**已发布（`v0.4.0`）**——已公开托管于 GitHub 仓库 `clearlove7818/waa-engineering`（全仓 18 个公开文件、4 项独立技能、零捆绑脚本／Hook／后台循环），完成四项技能拆分（1 自动 + 3 手动三锁）、`Engineering` 内置按需复核清单与六维人机协同调度、以及物理经验库（`01-待复盘 / 02-已归结 / 03-演进记录 / 模板`）收口。**已完成验证范围**：v0.4 全仓静态全检、三处模板逐字节一致校验、第 1–4 关隔离行为回归与阶段 1 无看板复核（指针异常 4 分支、只读重叠复查、严格先清旧再新建盲读），以及 **Antigravity CLI（`agy`）真机安装与新会话实测**（`13/13` 技能文件 SHA-256 核对、4 项独立技能精确发现、`disable-model-invocation: true` 防误触负对照、自动触发与原生 `/waa-engineering*` 斜杠手动调用、空白会话 `Capture` 空窗拒写、未绑定指针下 `Evolve` 只读检查；实测确认在 Antigravity 下原生 `/waa-engineering-*` 斜杠入口较不带 `/` 的纯中文点名更快、更干净）。
 - **仓库规模与常驻开销**：全仓共 **18 个公开文件**（根目录 4 份基础与许可文件 + `docs/` 下 1 份零代码教程分枝 + `skills/` 下 13 份文件覆盖 4 项独立技能，对应 Claude Code、Codex、OpenCode、Antigravity 四客户端共 `4 × 4 = 16` 个长期启用项；`skills/waa-engineering-evolve/assets/loop-template/` 内置 3 份脱敏起步文件且不含 `SKILL.md`，多技能发现精确识别 4 项技能）。4 项常驻元数据（`name + description`）纯文本参考估算合计约 **258–393 Token**（194 词 / 1,573 字符，不含宿主包装，仅作参考，正文及按需参考不设硬性字数或 Token 上限）。
 - **上游归属基线**：工程方法论改编自 `unclebob/ub-mode`（`master@3da62bf3`，MIT）与 `DietrichGebert/ponytail`（`5cc61361`，MIT），未捆绑任何上游 CLI、脚本或 Hook，完整提交哈希与许可原文见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-- **当前未验边界**：v0.4 全仓静态全检、三处模板逐字节一致校验、第 1–4 关隔离行为回归（含发布前独立验收修复与针对手动 `Review` / `Capture` / `Evolve` 及高风险 `Engineering` 的定向回归）以及本机 Antigravity 提及防误触／静态回退探针均**已完成本地隔离验证**；Claude Code、Codex（ChatGPT 桌面端）、OpenCode、Antigravity CLI 四客户端的真机安装挂载、真实发现与同步路径核验、中文点名与原生显式入口实测、实际加载版本指纹核对与子代理真实隔离，以及上架后的完整 `2/6` 次候选升级回放与 GitHub 远端推送，均**待四端真机预验与另行授权**，须待全部真机预验通过并获另行授权后再推进正式发布与切换。
+- **当前未验边界**：以下四类项目仍**未验证／延后**，本发布不作超范围宣称：① OpenCode、Claude Code 与 Codex 桌面端其余三客户端的真机端到端安装、发现、手动锁与调用矩阵；② Antigravity 下的多子代理真机派发实测；③ Antigravity 非交互 print 模式批测中，3 组长耗时用例在核心动作完成后触发测试壳超时，其完整结尾回执尚未全量采回；④ 上线后的完整 `2/6` 次候选升级回放运行。
 
 | 技能名称与目录 | 触发与门禁模式 | 当前基线与验证边界 |
 |---|---|---|
-| `waa-engineering`（`skills/waa-engineering/`） | **唯一自动 + 手动**（无手动锁；自动排除纯问答、产品战略与纯文档/PRD；零私库访问） | v0.4 本地候选态（含 `references/review-checklist.md`、六维协同、4 行开工对表、`N/K` 调度、停改单包复核、进展驱动收敛与高风险跨会话原字交接）；已完成本地隔离验证（含高风险正式放行边界定向回归）；待四端真机预验与另行授权 |
-| `waa-engineering-review`（`skills/waa-engineering-review/`） | **仅手动（三道手动锁）** + 严格只读业务代码 + **零私库访问** | v0.4 本地候选态（双能力：交付结果验收 + 全仓/模块独立体检模式；已剥离私库读写，支持审查重点与负载基线，允许独立复核者重叠复查共享接口与改动文件）；已完成本地隔离验证（含手动 `Review` 定向回归）；待四端真机预验与另行授权 |
-| `waa-engineering-capture`（`skills/waa-engineering-capture/`） | **仅手动（三道手动锁）** + 单责脱敏记卡（不审计/不改业务代码/不跑构建/不写配置指针） | v0.4 本地候选态（含 `references/card-format.md` 内置 `经验卡/1` 模板、两周后独立可读性检查、空窗拒写、草稿与落盘双态、正反经验统一记录及跨 `01-待复盘/` 与 `02-已归结/` 双重查重）；已完成本地隔离验证（含手动 `Capture` 定向回归）；待四端真机预验与另行授权 |
-| `waa-engineering-evolve`（`skills/waa-engineering-evolve/`） | **仅手动（三道手动锁）** + 默认只读保守复盘（5 底线 vs 6 项另行授权） | v0.4 本地候选态（物理文件夹队列 `01-待复盘/` + `03-演进记录/`、严格只读碰撞预检、先验完整有效 `E-*` 再移卡或清理残留、4 步可恢复幂等归档、两份内置模板及既有 `loop_root` 绑定保护建库）；已完成本地隔离验证（含手动 `Evolve` 定向回归）；上架后完整 `2/6` 候选升级回放与四端真机实测待四端真机预验与另行授权 |
+| `waa-engineering`（`skills/waa-engineering/`） | **唯一自动 + 手动**（无手动锁；自动排除纯问答、产品战略与纯文档/PRD；零私库访问） | `v0.4.0` 已发布（含 `references/review-checklist.md`、六维协同、4 行开工对表、`N/K` 调度、停改单包复核、进展驱动收敛与高风险跨会话原字交接）；已完成静态全检、第 1–4 关隔离回归、阶段 1 无看板复核及 Antigravity CLI 真机安装／自动与原生 `/waa-engineering` 触发核验；Antigravity 多子代理真机派发及其余三端真机矩阵未验／延后 |
+| `waa-engineering-review`（`skills/waa-engineering-review/`） | **仅手动（三道手动锁）** + 严格只读业务代码 + **零私库访问** | `v0.4.0` 已发布（双能力：交付结果验收 + 全仓/模块独立体检模式；已剥离私库读写，支持审查重点与负载基线，允许独立复核者重叠复查共享接口与改动文件）；已完成静态全检、第 1–4 关与阶段 1 只读重叠复查复核及 Antigravity CLI 真机安装／手动锁防误触／原生 `/waa-engineering-review` 触发核验；其余三端真机矩阵未验／延后 |
+| `waa-engineering-capture`（`skills/waa-engineering-capture/`） | **仅手动（三道手动锁）** + 单责脱敏记卡（不审计/不改业务代码/不跑构建/不写配置指针） | `v0.4.0` 已发布（含 `references/card-format.md` 内置 `经验卡/1` 模板、两周后独立可读性检查、空窗拒写、草稿与落盘双态、正反经验统一记录及跨 `01-待复盘/` 与 `02-已归结/` 双重查重）；已完成静态全检、模板逐字节核对、第 1–4 关回归及 Antigravity CLI 真机安装／手动锁负对照／原生 `/waa-engineering-capture` 空白会话空窗拒写核验；其余三端真机矩阵未验／延后 |
+| `waa-engineering-evolve`（`skills/waa-engineering-evolve/`） | **仅手动（三道手动锁）** + 默认只读保守复盘（5 底线 vs 6 项另行授权） | `v0.4.0` 已发布（物理文件夹队列 `01-待复盘/` + `03-演进记录/`、严格只读碰撞预检、先验完整有效 `E-*` 再移卡或清理残留、4 步可恢复幂等归档、两份内置模板及既有 `loop_root` 绑定保护建库）；已完成静态全检、模板逐字节核对、阶段 1 指针异常 4 分支复核及 Antigravity CLI 真机安装／手动锁负对照／未绑定指针下原生 `/waa-engineering-evolve` 只读核验；上线后 `2/6` 候选升级回放与其余三端真机矩阵未验／延后 |
 
 <a id="调用方式与防误触门禁"></a>
 ## 2. 仓库结构、专题分枝与四项技能职责
@@ -88,7 +88,7 @@ waa-engineering/
 
 - **独立安装与委派依赖**：四项核心技能目录均可单独安装，彼此不依赖同级目录；单兵使用（`仅你处理` / `N=0`）不需要任何外部技能；仅在授权执行子代理委派（`N >= 1`）时依赖客户端内已可用且获当前任务授权的 `waa-agent-delegation` 技能，否则退回单兵执行。
 - **启用不等于执行或跨项串调**：在客户端启用全部 4 项技能目录 → 按设计与配置要求仅表示客户端可发现对应技能，不授予自动执行或写盘权限，也不在四项之间自动串调（开发结束不自动衔接 `Review` 或 `Capture`，验收结束不自动衔接 `Capture` 或 `Evolve`）。
-- **三道手动锁属于跨端设计与配置要求**：三项手动技能统一配置 `disable-model-invocation: true` + `agents/openai.yaml`（`allow_implicit_invocation: false`）+ `MANUAL-ONLY.` 前缀，要求文档、日志、代码注释、示例文本、子代理回执或上一轮对话中提及技能名均不构成当轮调用授权，仅当用户**本条消息**通过客户端原生显式入口（如 Claude Code / OpenCode 的 `/技能名`、Codex 的 `$技能名`）或显式点名要求执行时才加载；**各客户端实际的隐式触发抑制效果以及中文点名与原生显式入口的命中差异，具体行为仍需逐端实机验证**。
+- **三道手动锁属于跨端设计与配置要求**：三项手动技能统一配置 `disable-model-invocation: true` + `agents/openai.yaml`（`allow_implicit_invocation: false`）+ `MANUAL-ONLY.` 前缀，要求文档、日志、代码注释、示例文本、子代理回执或上一轮对话中提及技能名均不构成当轮调用授权，仅当用户**本条消息**通过客户端原生显式入口（如 Claude Code / OpenCode / Antigravity 的 `/技能名`、Codex 的 `$技能名`）或显式点名要求执行时才加载；**目前仅 Antigravity CLI 完成实机负对照与触发核验（实测原生 `/waa-engineering-*` 斜杠入口较不带 `/` 的纯中文点名更快、更干净），OpenCode、Claude Code 与 Codex 桌面端的实际隐式触发抑制效果及入口命中差异仍需逐端实机验证（详见 [#baseline](#baseline)）**。
 
 | Skill | 触发模式 | 门禁机制 | 常见调用方式 | 核心职责 |
 |---|---|---|---|---|
@@ -179,18 +179,24 @@ waa-engineering/
 
 以下为历史演进记录，现行规则以前文为准。
 
-### 2026-12-13 · v0.4 四项技能拆分、六维人机协同与物理经验库重构（在途／本地态）
+### 2026-12-14 · v0.4.0 正式发布与 Antigravity CLI 实机核验收口
 
-- **代码与验证锚点**：在途／本地候选态（尚未初始化或推送远端 Git 主线；全仓重构为 **18 个公开文件**，覆盖 `skills/` 下 4 项独立技能共 13 份文件与零代码教程分枝）。本轮以「1 自动 + 3 手动三锁」落地四项技能拆分：新建单责手动技能 `waa-engineering-capture` 并彻底剥离 `waa-engineering-review` 的全部私库读写分支；为 `waa-engineering` 补齐按需加载的 `references/review-checklist.md`、六维人机协同与 4 行开工对表卡、`N` 与 `K`（含 `K=1` 让位安全边界）调度契约、停改单包复核与进展驱动无上限收敛；将私人经验库升级为 `01-待复盘 / 02-已归结 / 03-演进记录 / 模板`（两份冻结模板 `经验卡.md` 与 `演进记录.md`）加严格只读预检、完整有效 `E-*` 先验的 4 步可恢复幂等归档与既有 `loop_root` 绑定保护建库。目前**已完成本地隔离验证**（v0.4 全仓静态全检、三处模板逐字节一致校验、第 1–4 关隔离行为回归含发布前独立验收修复及手动 `Review` / `Capture` / `Evolve` 与高风险 `Engineering` 定向回归，以及本机 Antigravity 提及防误触／静态回退探针）。
+- **代码与验证锚点**：公共仓库 `clearlove7818/waa-engineering` 从 `v0.4.0-rc2`（`aba94e1`，`skills/` 下 13 份技能文件逐字节零改动）完成 `README.md` 全局基线对齐并正式标记 `v0.4.0` 发布（18 个公开文件、4 项独立技能、零捆绑脚本／Hook／后台循环）。在既有全仓静态全检、三处模板逐字节一致校验、第 1–4 关隔离行为回归与阶段 1 无看板复核（指针异常 4 分支、只读重叠复查、严格先清旧再新建盲读）基础上，补齐 **Antigravity CLI（`agy`）真机安装与新会话实测**：确认 `13/13` 技能文件 SHA-256 一致、4 项独立技能精确发现、`disable-model-invocation: true` 防误触负对照生效、自动触发与原生 `/waa-engineering*` 斜杠手动调用正常、空白会话 `Capture` 空窗拒写与未绑定指针下 `Evolve` 只读检查通过。
+- **实机关键发现与使用建议**：Antigravity CLI 实测显示，调用三项手动技能时，使用原生 `/waa-engineering-*` 斜杠入口较不带 `/` 的纯中文点名更快、路由更干净、更少绕路；日常显式调用优先使用原生 `/` 斜杠入口。
+- **仍保持显式披露的未验边界**：OpenCode、Claude Code 与 Codex 桌面端其余三客户端的真机端到端矩阵、Antigravity 多子代理真机派发、3 组长耗时 print 模式批测在核心动作完成后触发测试壳超时的完整结尾回执采集，以及上线后 `2/6` 次候选升级回放，均按实保留为未验／延后项（详见 [#baseline](#baseline)）。
+
+### 2026-12-13 · v0.4 四项技能拆分、六维人机协同与物理经验库重构（历史阶段记录）
+
+- **代码与验证锚点**：v0.4 发布前重构阶段（当批尚未推送远端主线，已由上方 `v0.4.0` 正式发布收口；全仓重构为 **18 个公开文件**，覆盖 `skills/` 下 4 项独立技能共 13 份文件与零代码教程分枝）。本轮以「1 自动 + 3 手动三锁」落地四项技能拆分：新建单责手动技能 `waa-engineering-capture` 并彻底剥离 `waa-engineering-review` 的全部私库读写分支；为 `waa-engineering` 补齐按需加载的 `references/review-checklist.md`、六维人机协同与 4 行开工对表卡、`N` 与 `K`（含 `K=1` 让位安全边界）调度契约、停改单包复核与进展驱动无上限收敛；将私人经验库升级为 `01-待复盘 / 02-已归结 / 03-演进记录 / 模板`（两份冻结模板 `经验卡.md` 与 `演进记录.md`）加严格只读预检、完整有效 `E-*` 先验的 4 步可恢复幂等归档与既有 `loop_root` 绑定保护建库。当批完成本地隔离验证（v0.4 全仓静态全检、三处模板逐字节一致校验、第 1–4 关隔离行为回归含发布前独立验收修复及手动 `Review` / `Capture` / `Evolve` 与高风险 `Engineering` 定向回归，以及本机 Antigravity 提及防误触／静态回退探针）。
 - **关键架构取舍与不可回退红线**：
-  - 确立「1 自动（`Engineering`）+ 3 手动三锁（`Review` / `Capture` / `Evolve`）」架构，拒绝将 `Review` 放开为模型自动匹配，以此作为跨端抑制隐式误触与守住严格只读边界的**设计与配置要求**（各客户端实际隐式触发抑制以及中文点名与原生显式入口的命中差异仍须逐端实机验证）；四项核心技能均可单独安装，单兵零外部技能依赖，实际子代理委派（`N >= 1`）依赖客户端可用且获授权的 `waa-agent-delegation`；`Engineering` 与 `Review` 均保持零私库访问。
+  - 确立「1 自动（`Engineering`）+ 3 手动三锁（`Review` / `Capture` / `Evolve`）」架构，拒绝将 `Review` 放开为模型自动匹配，以此作为跨端抑制隐式误触与守住严格只读边界的**设计与配置要求**（各客户端实际隐式触发抑制以及中文点名与原生显式入口的命中差异须逐端实机验证）；四项核心技能均可单独安装，单兵零外部技能依赖，实际子代理委派（`N >= 1`）依赖客户端可用且获授权的 `waa-agent-delegation`；`Engineering` 与 `Review` 均保持零私库访问。
   - 区分累计子代理人数 `N`（不含主 Agent）与同时活跃总并发 `K`（含主 Agent），明确默认串行、`K=1` 须确认原生让位否则退回单兵、提示词调度不等于上游物理限流器；废除施工中两段式盲审与机械 1 轮返修封顶，改为停改单包复核 + 进展驱动收敛 + 交付原字回显，且绝不将 `尚未证实` 伪装成缺陷清零；高风险任务的**正式放行**统一强制经用户另开干净会话手动调用 `waa-engineering-review` 完成独立验收（`Engineering` 绝不自宣正式放行，且允许独立复核者在分工调查外重叠复查共享接口、改动文件与关联调用方）。
   - 废除三目录 YAML 引用图队列推演，改为物理文件夹队列（`01-待复盘/` -> `02-已归结/`）加「严格只读碰撞预检 → 先写并全量回读验证完整有效 `E-*` → 再原子移卡或按四条件清理残留副本」幂等协议，并补齐既有 `loop_root` 绑定保护、`Capture` 两周后独立可读性检查与显式草稿转存话术 `使用 waa-engineering-capture 保存这条经验。`。
-- **本批专属未验边界**：Claude Code、Codex（ChatGPT 桌面端）、OpenCode、Antigravity CLI 四客户端的真机安装挂载、真实发现与同步路径核验、中文点名与原生显式入口、实际加载版本指纹与子代理隔离实测，以及上架后的完整 `2/6` 次候选升级回放与 GitHub 远端推送，均**待四端真机预验与另行授权**，须在全部验证通过并获明确授权后再推进正式发布与切换。
+- **当批遗留未验边界（收口情况）**：该阶段将四客户端真机预验、GitHub 远端推送与上线后 `2/6` 次候选升级回放记为未验项；其中远端推送与 Antigravity CLI 实机核验已于上方 `v0.4.0` 完结，其余三客户端真机矩阵、多子代理真机派发、3 组 print 模式长用例结尾回执补采与上线后 `2/6` 回放仍保留于 [#baseline](#baseline) 未验边界。
 
-### 2026-12-13 · 本地 v0.3 候选定型、两阶段重构、十项修复与三项能力升级（历史基线）
+### 2026-12-13 · v0.3 候选定型、两阶段重构、十项修复与三项能力升级（历史基线）
 
-- **代码与验证锚点**：v0.3 本地候选态历史基线（当时为 3 项技能、11 → 12 → 16 个公开文件）。废除正文硬性字数/Token 上限，确立「先无上限全能力深度重构、再纯提纯去水」两阶段写法，完成 10 项高危行为修复（高风险强制独立验收 `阻断放行`、高风险主动跨会话原字交接、两击停损去强制归因、草稿保护与合法清空双侧对齐、真实执行回执、编号双重查重、Codex 短描述 `25–64` 字符合规等）及 T1–T10 盲测与第 1–4 关及第 5 关本地门禁通过；随后引入深模块收口、全仓冷体检模式与新设备一键建库，并由上方 v0.4 迭代整体承接升级。
+- **代码与验证锚点**：v0.3 历史基线（当时为 3 项技能、11 → 12 → 16 个公开文件）。废除正文硬性字数/Token 上限，确立「先无上限全能力深度重构、再纯提纯去水」两阶段写法，完成 10 项高危行为修复（高风险强制独立验收 `阻断放行`、高风险主动跨会话原字交接、两击停损去强制归因、草稿保护与合法清空双侧对齐、真实执行回执、编号双重查重、Codex 短描述 `25–64` 字符合规等）及 T1–T10 盲测与第 1–4 关及第 5 关本地门禁通过；随后引入深模块收口、全仓冷体检模式与新设备一键建库，并由上方 v0.4 迭代整体承接升级。
 
 <a id="许可与致谢"></a>
 ## 5. 许可、致谢与参考
