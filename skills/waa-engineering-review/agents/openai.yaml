@@ -1,0 +1,6 @@
+interface:
+  display_name: "waa Engineering Review"
+  short_description: "Manual-only delivery acceptance and codebase health audit"
+  default_prompt: "Use $waa-engineering-review to audit this delivery against verbatim user intent or run a read-only codebase health audit."
+policy:
+  allow_implicit_invocation: false
