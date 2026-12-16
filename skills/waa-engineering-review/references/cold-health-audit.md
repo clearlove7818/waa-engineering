@@ -1,0 +1,35 @@
+# Mode B: Cold Whole-Repo / Subsystem Health & Bloat Audit (`全仓/模块独立体检模式`)
+
+Load ONLY when the user explicitly invokes `waa-engineering-review` to audit a repository, package, or module with **no** specific recent delivery task or claim to sign off (e.g., `"没有特定改动，帮我给整个项目/目录做全面体检和重构瘦身评估"`).
+
+**Inherited boundaries**: strictly inherits [SKILL.md](../SKILL.md) §1 (manual-only, strict read-only on business code, zero private vault access), §3 Steps 2–4 (six guardrails & anti-deception/code-health probes where applicable), §4 (concrete-case discipline & continuous global numbering), and §5 (runtime resource protection & delegation). Produces **zero** files (no HTML reports, no business-repo edits, no vault writes)—deliver everything inside the 4-section plain-Chinese chat report below.
+
+## 1. Scope, YAGNI Hotspots & Silent Domain-Doc Check
+
+- **No task-handoff gate**: do **NOT** demand a task handoff packet or block for missing mid-task user decisions during a cold health audit.
+- **YAGNI scope priority**: focus audit depth in strict order: **user-named direction/subsystem > recent `git log --oneline` change hotspots > wider scan only when changes are scattered**. Read `README`, build/deploy/runtime configs, dependency manifests, entry points (routes, handlers, stores, jobs, UI views), and tests; honor user-specified load baseline or declare assumed load (`single-user local` vs `multi-user concurrent`); document unread areas explicitly.
+- **Silent optional domain-doc read**: before diagnosing structure, silently check for existing `GLOSSARY.md` (or multi-context `GLOSSARY-MAP.md` pointing to relevant context glossaries) and relevant `docs/adr/` (plus `src/<context>/docs/adr/` in multi-context repos). If absent, **proceed silently**—never flag their absence or suggest creating them. When present, use glossary terms in candidate names and surface ADR conflicts ONLY when real friction warrants reopening (`与既有决策 ADR-XXXX 冲突，但因 <具体现实摩擦> 值得重新审视`)—never enumerate theoretical refactors forbidden by ADRs.
+
+## 2. Six Cold Audit Probes
+
+Inspect end-to-end core flows across six axes (applying `SKILL.md §3` Steps 2–4 and `§4` concrete-case discipline):
+
+1. **Active bugs & edge traps**: live logic bugs, silent coercion traps (`null`/`""` -> `0` or `NaN`), and boundary/`±1` defects.
+2. **Authz, persistence & data-loss risks**: missing server/store-side authorization, non-atomic or fake persistence, and unintended draft/data loss.
+3. **Scale & concurrency bottlenecks**: check-then-write races, `N+1` query loops, async view races, and unbounded memory/storage growth relative to declared load.
+4. **Risky untested logic**: critical business rules or write paths lacking any falsifiable behavioral check.
+5. **Safe bloat & dead-code removal**: dead code, unused exports, orphaned configs, and obsolete dependencies—**MUST** search static imports, configs, route/module manifests, templates, test fixtures, and dynamic/string references BEFORE calling anything unused or safe to delete.
+6. **Shallow pass-through sprawl, pure-function fragmentation & duplicated domain rules**: catch thin wrapper layers, fragmented duplicates of one shared rule, AND **pure-function fragmentation** (splitting cohesive logic into tiny pure helpers purely for unit tests while real bugs hide in the calling orchestration layer, destroying locality). Apply the **deletion test** (concentrates complexity vs pushes logic to callers), classify each deepening candidate's dependencies (`纯内存直合` / `本地替身可测（内部缝）` / `内部跨网服务（端口适配）` / `外部三方依赖（隔离 Mock）`, keeping internal test seams private from public interfaces), and **NEVER** penalize intentionally decoupled distinct business policies or roles.
+
+## 3. Mode B 4-Section Plain-Chinese Report Blueprint
+
+1. **整体健康度裁决与体检范围**：`健康` 或 `建议优先整修`；明确标注 `全仓/模块独立体检模式`、目标路径、内容版本指纹、负载基线（单机本地 / 多人并发）、用户指定关注重点与核心链路概览。
+2. **瘦身与结构重构高价值机会**：
+   - 可安全清理的死代码/无用配置/废依赖清单（必须附已查静态导入、配置、路由/模块清单、模板、测试夹具与动态/字符串引用的确认，无则写无）；
+   - **候选深模块重构横向对比表（纯对话 Markdown 表，暂不展开冗长接口代码设计，绝不生成 HTML 文件）**：
+     `| 候选名称 | 推荐强度（强推荐 / 值得评估 / 探索备选） | 依赖类别 | 具体可测收益 | 改动半径 | ADR 冲突警示 |`
+     每条收益必须落到可核验变化（入口数缩减、删掉 N 层透传、Bug 局部性收敛、公共接口可测面），**禁止**写“代码更整洁 / 更好维护”类空话；表后单列 1 段 **头号推荐** 说明先改哪项及因果理由。
+3. **全局连续编号隐患单（`1, 2, 3...`，按后果严重度排序，最多保留 Top 20；若略去次要项注明条数）**：沿用「`当前失效/阻塞` / `后续维护隐患` / `纯偏好`」标签与「触发或现状 → 用户/维护后果 → 一手证据 → 最小根因修法或重构方向」格式。
+4. **未覆盖范围与资源收尾**：如实列明未读/未测模块与本轮自启临时服务/用户原有预览保护状态（未启服务写无）；**首轮冷体检报告保持静默，不输出任何收件箱、经验捕获或写盘提示**。
+
+*后续讨论口头提醒（绝不自动写盘）*：仅在体检后的**后续讨论**中，当用户以**长期架构理由**否决某个重构候选（跳过“现在没空/先不动”等临时理由）时，可口头附 1 句纯中文提示「若希望后续体检不再重复提出，可另行授权记入 `docs/adr/`」；严禁在只读体检中修改任何仓库文件。

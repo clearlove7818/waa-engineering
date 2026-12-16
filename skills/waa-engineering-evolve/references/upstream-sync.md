@@ -1,0 +1,82 @@
+# Evolve Reference: One-Sentence Upstream Skill Sync (`一句话上游升级闭环`)
+
+Load ONLY for **Route B (Upstream Skill Sync)** when the user's current message explicitly invokes `waa-engineering-evolve` and mentions an upstream skill or repository update (e.g., `"/waa-engineering-evolve 上游 improve-codebase-architecture 有更新"`, `"核对上游 ub-mode"`).
+
+**Zero private-vault prerequisite**: Route B does **NOT** require `~/.config/waa-engineering/loop_root` or pending cards in `01-待复盘/`. If the vault is unbound, unreadable, or empty, proceed smoothly with zero `无法读取` or `空库` blockers (optionally cross-check `01-待复盘/` for overlapping gaps ONLY when the vault is already bound and readable). Never modify live skills, repository docs, installed copies, or vault records before explicit user approval at State 3.
+
+## 1. Five-State Closed-Loop Protocol (`State 0 -> State 4`)
+
+### State 0 — Direct Route B Entry
+- Confirm the user's current message explicitly invoked `waa-engineering-evolve` and named an upstream skill, repository, or sync check.
+- Load this file only (do not load archiving, bootstrap, or replay references during read-only evaluation).
+
+### State 1 — Read-Only Discovery, Diff & Provenance Gate (Zero Fabrication)
+1. **Check §2.1 Verified Baselines & §2.2 Revisit Ledger**:
+   - If the named upstream is registered in §2.1, diff strictly against its verified baseline Commit SHA and check whether any item in §2.2 hit its explicit revisit trigger.
+   - If unregistered (e.g., a newly named local skill or repository), record its baseline as `未登记` and inspect the local copy or authorized repo metadata.
+2. **Provenance integrity floor**:
+   - Verify actual repository URL, branch, exact Commit SHA, commit timestamp (UTC), and license text whenever read-only online inspection is available and authorized.
+   - If online lookup is unavailable or unapproved (sandbox/permission boundary), **never fabricate a SHA or guess a license**—label the diff explicitly as `本地快照比对（远端精确 SHA 与开源协议未在线核验）` and include "1-time read-only online SHA/license verification" in State 3's approval checklist.
+3. **Behavioral diff (not version hype)**: identify concrete observable behavioral changes relative to the four `waa-engineering` skills (`Engineering` / `Review` / `Capture` / `Evolve`). Version bumps alone never justify adoption.
+4. **Optional local overlap dedup**: only if the private vault is already bound and readable, check `01-待复盘/` for local `F-*` cards pointing to the same underlying gap and merge overlapping items into one unified case (never double-count urgency).
+
+### State 2 — Essence vs. Slop Extraction (4-Question Value Rubric)
+
+Evaluate every substantive upstream delta against all four questions—guided by the principle **"rules guard the non-negotiable floor and guide the model's upper bound; never shackle model capability with brittle boilerplate or unnecessary scripts"**:
+
+| Step | Core Question | Pass Bar & Anti-Bias Guard |
+|---|---|---|
+| **Q1 剥壳看内核** | Strip away upstream packaging/slop (auto-subagents, external CDNs, hardcoded cross-skill calls, unasked repo writes, scripts/hooks): does the underlying methodology solve a **real, recurring engineering failure mode**? | Never reject genuine methodology merely because upstream implementation is messy or because our last release was recent (anti-conservative-miss). |
+| **Q2 载体选最轻** | What is the lightest vehicle that preserves full value? Prefer `delete redundancy / improve routing > 1 concise guiding rule > on-demand reference module > new file`. | Never codify a permanent template file for formats modern models generate cleanly on demand; keep rules lean so they guide upper-bound judgment instead of micromanaging (anti-bloat). |
+| **Q3 正反例与冲突** | Does the adapted rule stay zero-regression on daily fast paths (`最小止血`, static typo guard, solo `N = 0`, Mode A vs Mode B isolation, autonomous internal technical decisions)? | Reject or add an explicit boundary guardrail whenever an upstream rule creates false friction or conflicts with existing contracts. |
+| **Q4 红线与合规** | Does it preserve all suite invariants (§2.3 reefs), keep frontmatter lean, and satisfy upstream license/attribution requirements? | Any redline breach or missing license/SHA check must be resolved or gated before editing. |
+
+Classify every substantive delta in this **7-Column Evaluation Rubric** using one of 5 verdicts (`采纳适配` / `降级留原则` / `已有覆盖` / `暂缓观察` / `坚决舍弃`):
+
+| 上次核实基线 | 本次核实提交 | 行为变化（精华内核 vs 剥离糟粕） | 解决的实见问题 / 高频盲区 | 目标模块 | 处置 | 代价与重看条件 |
+|---|---|---|---|---|---|---|
+| `<baseline-sha 或 未登记>` | `<new-sha 或 本地快照>` | `<essence vs discarded slop>` | `<F-* ID / 真实盲区 / 暂无>` | `<具体技能或参考文件 / 无>` | `<五选一>` | `<字节/维护成本 + 精确重看触发条件>` |
+
+### State 3 — Decision Brief & Mandatory HARD STOP (`⏸ 等待用户拍板`)
+Present a concise, plain-Chinese decision brief for a non-developer owner:
+1. **上游更新摘要与溯源状态**：上游名称、基线 SHA vs 本次版本（或标明本地快照未在线核验）、协议状态与实质变化概览；
+2. **逐项精华/糟粕拆解与 7 列裁决表**；
+3. **唯一推荐适配蓝图**（绝不甩模糊 A/B/C 菜单让用户猜）：给出 1 套主推方案，写清精确目标文件、预计字节与常驻影响、零回退护栏，以及主推方案最可能错在哪里的**最强反驳点**；
+4. **待拍板清单**：① 是否按主推方案落地（或单条覆写）；② 若缺远端 SHA/协议，是否放行 1 次只读在线核验；③ 是否授权进入 State 4 执行、验证与台账同步。
+
+**HARD STOP**: end the turn with **ZERO writes** to skills, repository docs, installed copies, or the private vault. Proposing a plan never grants write authorization.
+
+### State 4 — Authorized Execution, Verification & 4-Point Bookkeeping Sync
+Proceed ONLY after explicit user approval in a subsequent turn:
+1. If remote SHA/license verification was pending, run the authorized read-only check first (never fabricate).
+2. Execute the approved adaptation (or author an isolated candidate first per [candidate-replay.md](candidate-replay.md) when requested).
+3. Run proportionate isolated verification / replay (per [candidate-replay.md](candidate-replay.md), honoring user-chosen same-session vs clean-session review mode and never impersonating an uninvolved reviewer).
+4. Sync approved bookkeeping points: (a) §2.1 Verified Baselines & §2.2 Revisit Ledger below; (b) `THIRD_PARTY_NOTICES.md` if new upstream/SHA/license adopted; (c) `README.md` (`#baseline` & §4 top entry) + `docs/使用教程.md` when user-facing behavior changes; (d) optional `03-演进记录/E-*` via [vault-archiving.md](vault-archiving.md) ONLY if the vault is bound and user authorized recording it.
+5. Report truthful execution receipt (actual changed files, byte deltas, verification evidence, review mode label, and whether syncing external installs or `git commit/push` awaits separate authorization).
+
+## 2. Verified Upstream Baselines, Revisit Ledger & Architectural Reefs
+
+### 2.1 Verified Upstream Baselines
+
+| Upstream Repository | Branch | Verified Commit SHA | Commit Timestamp (UTC) | License | Adopted Core Practices |
+|---|---|---|---|---|---|
+| `unclebob/ub-mode` (`https://github.com/unclebob/ub-mode`) | `master` | `3da62bf3fcfd2034de41f30d920d2739e566171f` | `2026-11-02T15:08:29Z` | MIT (`Copyright (c) 2026 Robert C. Martin`) | Reproduce -> make work -> clean structure; 2-strike premise stop; pre/post-refactor behavior proof; data shape/single state enum, boundary parse-once + pure core, idempotent writes/retries |
+| `DietrichGebert/ponytail` (`https://github.com/DietrichGebert/ponytail`) | default | `5cc61361772831d090f2f4c37129580d3be692ff` | `2026-12-13T04:58:39Z` | MIT (`Copyright (c) 2026 DietrichGebert`) | Delete broken complexity first; reuse existing/native code; smallest root-cause fix; data-flow caller/failure/legacy audit; severity by consequence; load/concurrency/N+1, boundary/`±1`, config/fixture/dynamic-ref search |
+| `mattpocock/skills` (`https://github.com/mattpocock/skills`) | `main` | `0cf239c83ccd814b53e8d526dd7bef0e9a49aca3` | `2026-12-16T08:07:20Z` | MIT (`Copyright (c) 2026 Matt Pocock`) | From `improve-codebase-architecture`, `codebase-design`, and `setup-matt-pocock-skills` (`domain.md`): YAGNI hotspot priority; silent single/multi-context `GLOSSARY`/`docs/adr/` read & friction-gated ADR conflict surfacing; pure-function fragmentation anti-pattern; zero-subagent single-Agent Design It Twice (autonomous on pure technical choices); 4-category dependency deepening & private internal test seams; Mode B 3-tier Chinese strength, concrete-win & deferred-interface Markdown comparison table; read-only verbal ADR/glossary reminders |
+
+### 2.2 Rejected & Deferred Upstream Revisit Ledger (`已否决与暂缓重看台账`)
+
+| Upstream Item | Verdict | Core Reason | Revisit Trigger |
+|---|---|---|---|
+| `mattpocock/skills` · `HTML-REPORT.md` offline/CDN HTML architecture report (`E-07`) | `坚决舍弃` | External Tailwind/Mermaid CDNs break offline; writing `/tmp/*.html` weakens `Review`'s zero-delivery-write identity; multi-candidate comparison dimensions already folded cleanly into Mode B Markdown table (`cold-health-audit.md`) | Only if the user later explicitly requests a recurring browser-side visual card dashboard |
+| `mattpocock/skills` · Auto-spawning exploration & `3+` parallel `design-it-twice` subagents (`D7b`) | `坚决舍弃` | Violates `NO_SUBAGENT_USE` and `N/K` (especially `K = 1`) concurrency safety floors | Permanent unless global user delegation floor changes |
+| `mattpocock/skills` · Hardcoded cross-skill calls (`codebase-design`/`grilling`/`domain-modeling`), inline auto-editing `GLOSSARY.md`/`docs/adr/`, forced English jargon ban-list (`D8`/`D9` writes/`D10`) | `坚决舍弃` | Breaks 4-skill standalone installability, `Review` strict read-only boundary, and non-developer Chinese readability | Permanent |
+| `unclebob/ub-mode` & `DietrichGebert/ponytail` · Upstream CLIs, scripts, hooks, background loops | `坚决舍弃` | Violates pure-instruction zero-bundled-scripts/hooks/loops architecture | Permanent |
+
+### 2.3 Suite-Specific Architectural Reefs (`本仓不可碰暗礁`)
+
+1. **Four-skill standalone installability & exact discovery**: each `skills/waa-engineering*/` folder must work standalone with zero sibling-skill dependencies; `skills/` must contain **exact 4 `SKILL.md`** files (`assets/loop-template/` must stay zero-`SKILL.md`).
+2. **Zero private-vault contamination**: `waa-engineering` and `waa-engineering-review` must maintain strictly `0` reads/writes to `~/.config/waa-engineering/` or any private vault.
+3. **Triple manual locks**: `Review`, `Capture`, and `Evolve` must preserve `disable-model-invocation: true`, `agents/openai.yaml` (`allow_implicit_invocation: false`), and `MANUAL-ONLY.` prefix verbatim.
+4. **Zero scripts, hooks, CDNs, or background loops**: pure instruction architecture only.
+5. **User-chosen review mode & anti-impersonation**: never re-introduce mandatory clean-session hard blocks, and never impersonate an uninvolved independent reviewer or disguise same-session review as `新会话独立验收`.
