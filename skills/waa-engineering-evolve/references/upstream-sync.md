@@ -69,9 +69,9 @@ Proceed ONLY after explicit user approval in a subsequent turn:
 
 | Upstream Item | Verdict | Core Reason | Revisit Trigger |
 |---|---|---|---|
-| `mattpocock/skills` · `HTML-REPORT.md` 离线/外网 CDN 架构 HTML 报告 | `坚决舍弃` | External Tailwind/Mermaid CDNs break offline; writing `/tmp/*.html` weakens `Review`'s zero-delivery-write identity; multi-candidate comparison dimensions already folded cleanly into Mode B Markdown table (`cold-health-audit.md`) | Only if the user later explicitly requests a recurring browser-side visual card dashboard |
+| `mattpocock/skills` · `HTML-REPORT.md` 离线/外网 CDN 架构 HTML 报告 | `坚决舍弃` | External Tailwind/Mermaid CDNs break offline; unsolicited `/tmp/*.html` generation violates `Review`'s zero-write default and plain-Markdown-only report boundary (only explicit user-designated `.md` report write/append is permitted); multi-candidate comparison dimensions already folded cleanly into Mode B Markdown table (`cold-health-audit.md`) | Only if the user later explicitly requests a recurring browser-side visual card dashboard |
 | `mattpocock/skills` · 自动派发探索及 `3+` 并行 `design-it-twice` 子代理 | `坚决舍弃` | Violates `NO_SUBAGENT_USE` and `N/K` (especially `K = 1`) concurrency safety floors | Permanent unless global user delegation floor changes |
-| `mattpocock/skills` · 硬编码跨技能串调（`codebase-design`/`grilling`/`domain-modeling`）、行内自动改写 `GLOSSARY.md`/`docs/adr/` 与强制英文术语禁用表 | `坚决舍弃` | Breaks 4-skill standalone installability, `Review` strict read-only boundary, and non-developer Chinese readability | Permanent |
+| `mattpocock/skills` · 硬编码跨技能串调（`codebase-design`/`grilling`/`domain-modeling`）、行内自动改写 `GLOSSARY.md`/`docs/adr/` 与强制英文术语禁用表 | `坚决舍弃` | Breaks 4-skill standalone installability, `Review` strict business-target read-only boundary, and non-developer Chinese readability | Permanent |
 | `unclebob/ub-mode` & `DietrichGebert/ponytail` · Upstream CLIs, scripts, hooks, background loops | `坚决舍弃` | Violates pure-instruction zero-bundled-scripts/hooks/loops architecture | Permanent |
 
 ### 2.3 Suite-Specific Architectural Reefs (`本仓不可碰暗礁`)
