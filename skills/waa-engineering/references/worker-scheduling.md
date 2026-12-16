@@ -1,6 +1,6 @@
 # Worker Scheduling (`N` vs `K`) & Stop-Edit Review Protocol
 
-Load ONLY when the user authorizes or mentions subagent workers (`N >= 1`, concurrency cap `K`, partitioned coding, or worker review). Default solo tasks (`N = 0`) never load this file. Enforce `waa-agent-delegation` as the sole delegation protocol—never duplicate delegation packet schemas here, never delegate recursively, and never access any private experience vault.
+Load BEFORE emitting the 4-line alignment block or planning whenever the task involves subagent workers (`N >= 1`, concurrency cap `K`, partitioned coding, or worker review — including `Plan-only`, excluding solo / `"仅你处理"` / `N = 0`). Default solo tasks (`N = 0`) never load this file. Load `waa-agent-delegation` ONLY immediately before actually dispatching an explicitly authorized worker (never during solo or `Plan-only` turns); enforce `waa-agent-delegation` as the sole delegation protocol—never duplicate delegation packet schemas here, never delegate recursively, and never access any private experience vault.
 
 ## 1. Cumulative `N` vs. Active Concurrency `K` & Rate-Limit Safety
 

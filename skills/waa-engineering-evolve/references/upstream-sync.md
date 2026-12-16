@@ -2,7 +2,7 @@
 
 Load ONLY for **Route B (Upstream Skill Sync)** when the user's current message explicitly invokes `waa-engineering-evolve` and mentions an upstream skill or repository update (e.g., `"/waa-engineering-evolve 上游 improve-codebase-architecture 有更新"`, `"核对上游 ub-mode"`).
 
-**Zero private-vault prerequisite**: Route B does **NOT** require `~/.config/waa-engineering/loop_root` or pending cards in `01-待复盘/`. If the vault is unbound, unreadable, or empty, proceed smoothly with zero `无法读取` or `空库` blockers (optionally cross-check `01-待复盘/` for overlapping gaps ONLY when the vault is already bound and readable). Never modify live skills, repository docs, installed copies, or vault records before explicit user approval at State 3.
+**Zero private-vault prerequisite**: Route B does **NOT** require `~/.config/waa-engineering/loop_root` or pending cards in `01-待复盘/`. Across all six absent/abnormal states of `~/.config/waa-engineering/loop_root` or the vault (`unbound`, `empty`, `malformed`, `broken-target`, `unreadable`, `sandbox-blocked`), **silently skip** optional local vault deduplication and proceed smoothly—**NEVER** emit `无法读取` or `空库` errors and **NEVER** prompt the user for `~/.config` directory access in Route B (optionally cross-check `01-待复盘/` for overlapping gaps ONLY when already validly bound and readable under current permissions). Never modify live skills, repository docs, installed copies, or vault records before explicit user approval at State 3.
 
 ## 1. Five-State Closed-Loop Protocol (`State 0 -> State 4`)
 
@@ -15,10 +15,11 @@ Load ONLY for **Route B (Upstream Skill Sync)** when the user's current message 
    - If the named upstream is registered in §2.1, diff strictly against its verified baseline Commit SHA and check whether any item in §2.2 hit its explicit revisit trigger.
    - If unregistered (e.g., a newly named local skill or repository), record its baseline as `未登记` and inspect the local copy or authorized repo metadata.
 2. **Provenance integrity floor**:
-   - Verify actual repository URL, branch, exact Commit SHA, commit timestamp (UTC), and license text whenever read-only online inspection is available and authorized.
-   - If online lookup is unavailable or unapproved (sandbox/permission boundary), **never fabricate a SHA or guess a license**—label the diff explicitly as `本地快照比对（远端精确 SHA 与开源协议未在线核验）` and include "1-time read-only online SHA/license verification" in State 3's approval checklist.
+   - Invoking Route B with a named upstream update in the current message already authorizes **read-only** remote upstream inspection where host network/sandbox allows: verify actual repository URL, branch, exact Commit SHA, commit timestamp (UTC), and license text directly.
+   - If online lookup is unavailable or denied by host network/sandbox **AND a local upstream snapshot or user-pasted diff is available**, **never fabricate a SHA or guess a license**—label the diff explicitly as `本地快照比对（远端精确 SHA 与开源协议未在线核验）` and include "1-time read-only online SHA/license verification" in State 3's approval checklist.
+   - **Offline / zero-input halt branch**: if **BOTH** online remote query is unavailable/denied **AND** no local upstream snapshot or user-pasted diff/changelog is available, **STOP immediately** with zero writes and report **`无法获取上游差异，严禁凭记忆补编`** (never invent upstream changes, Commit SHAs, or license terms from memory), giving three concrete recovery options: (a) authorize a 1-time read-only online query / lift host network block, (b) provide a local upstream snapshot path, or (c) paste the upstream diff or changelog directly.
 3. **Behavioral diff (not version hype)**: identify concrete observable behavioral changes relative to the four `waa-engineering` skills (`Engineering` / `Review` / `Capture` / `Evolve`). Version bumps alone never justify adoption.
-4. **Optional local overlap dedup**: only if the private vault is already bound and readable, check `01-待复盘/` for local `F-*` cards pointing to the same underlying gap and merge overlapping items into one unified case (never double-count urgency).
+4. **Optional local overlap dedup**: ONLY if `~/.config/waa-engineering/loop_root` is already validly bound and readable under current permissions, check `01-待复盘/` for local `F-*` cards pointing to the same underlying gap and merge overlapping items into one unified case (never double-count urgency). Across all six absent/abnormal states (`unbound`, `empty`, `malformed`, `broken-target`, `unreadable`, `sandbox-blocked`), **silently skip** local vault dedup—never emit `无法读取` and never ask the user for `~/.config` access.
 
 ### State 2 — Essence vs. Slop Extraction (4-Question Value Rubric)
 
@@ -68,9 +69,9 @@ Proceed ONLY after explicit user approval in a subsequent turn:
 
 | Upstream Item | Verdict | Core Reason | Revisit Trigger |
 |---|---|---|---|
-| `mattpocock/skills` · `HTML-REPORT.md` offline/CDN HTML architecture report (`E-07`) | `坚决舍弃` | External Tailwind/Mermaid CDNs break offline; writing `/tmp/*.html` weakens `Review`'s zero-delivery-write identity; multi-candidate comparison dimensions already folded cleanly into Mode B Markdown table (`cold-health-audit.md`) | Only if the user later explicitly requests a recurring browser-side visual card dashboard |
-| `mattpocock/skills` · Auto-spawning exploration & `3+` parallel `design-it-twice` subagents (`D7b`) | `坚决舍弃` | Violates `NO_SUBAGENT_USE` and `N/K` (especially `K = 1`) concurrency safety floors | Permanent unless global user delegation floor changes |
-| `mattpocock/skills` · Hardcoded cross-skill calls (`codebase-design`/`grilling`/`domain-modeling`), inline auto-editing `GLOSSARY.md`/`docs/adr/`, forced English jargon ban-list (`D8`/`D9` writes/`D10`) | `坚决舍弃` | Breaks 4-skill standalone installability, `Review` strict read-only boundary, and non-developer Chinese readability | Permanent |
+| `mattpocock/skills` · `HTML-REPORT.md` 离线/外网 CDN 架构 HTML 报告 | `坚决舍弃` | External Tailwind/Mermaid CDNs break offline; writing `/tmp/*.html` weakens `Review`'s zero-delivery-write identity; multi-candidate comparison dimensions already folded cleanly into Mode B Markdown table (`cold-health-audit.md`) | Only if the user later explicitly requests a recurring browser-side visual card dashboard |
+| `mattpocock/skills` · 自动派发探索及 `3+` 并行 `design-it-twice` 子代理 | `坚决舍弃` | Violates `NO_SUBAGENT_USE` and `N/K` (especially `K = 1`) concurrency safety floors | Permanent unless global user delegation floor changes |
+| `mattpocock/skills` · 硬编码跨技能串调（`codebase-design`/`grilling`/`domain-modeling`）、行内自动改写 `GLOSSARY.md`/`docs/adr/` 与强制英文术语禁用表 | `坚决舍弃` | Breaks 4-skill standalone installability, `Review` strict read-only boundary, and non-developer Chinese readability | Permanent |
 | `unclebob/ub-mode` & `DietrichGebert/ponytail` · Upstream CLIs, scripts, hooks, background loops | `坚决舍弃` | Violates pure-instruction zero-bundled-scripts/hooks/loops architecture | Permanent |
 
 ### 2.3 Suite-Specific Architectural Reefs (`本仓不可碰暗礁`)

@@ -1,6 +1,6 @@
 interface:
   display_name: "waa Engineering Evolve"
   short_description: "Manual engineering retrospective and skill evolution"
-  default_prompt: "Use $waa-engineering-evolve to review sanitized field records and recommend at most one evidence-backed improvement or no change."
+  default_prompt: "Use $waa-engineering-evolve to review sanitized field records (recommending at most one evidence-backed improvement or no change) or run read-only one-sentence upstream skill sync and stop for decision."
 policy:
   allow_implicit_invocation: false
