@@ -16,7 +16,7 @@ Load BEFORE emitting the 4-line alignment block or planning whenever the task in
 
 - **Clean review worker reservation**: when `N >= 1` and the user did not assign every role, reserve **at least 1 uninvolved clean worker** exclusively for final post-edit independent review.
 - **Partitioned coding**: enforce **1 writer per target object**; freeze cross-module contracts first; never split one deep module merely to manufacture parallel work; never run concurrent conflicting shared builds, tests, or port bindings in the same working directory.
-- **Optional `Design It Twice` parallelism**: `Design It Twice` in [SKILL.md §2](../SKILL.md) defaults to `0` subagents; ONLY when the user explicitly authorized `N >= 2` workers for architectural exploration may contrasting design axes be assigned to distinct workers under `waa-agent-delegation`.
+- **Optional `Design It Twice` parallelism**: `Design It Twice` in [structural-refactor.md](structural-refactor.md) defaults to `0` subagents; ONLY when the user explicitly authorized `N >= 2` workers for architectural exploration may contrasting design axes be assigned to distinct workers under `waa-agent-delegation`.
 
 ## 3. Stop-Edit Single-Packet Review Workflow
 
