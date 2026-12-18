@@ -44,10 +44,12 @@ English overview: waa-engineering packages four standalone, pure-instruction Age
 
 本节为全树唯一全局基线槽，其余分枝与文档仅引用 `#baseline`，不复写版本横幅或基线表。
 
+**主分支更新，尚未发布新版本。** 下方版本表记录最近发布版。四个入口及其发现配置保持不变。工程入口增加同因复发处理，复盘增加逐条规则取舍。手动核对上游时，按[组件影响索引](skills/waa-engineering-evolve/references/upstream-sync.md)查找本地责任章节、受影响的使用方和正反例。仅在通过验证并获准后推进对应组件的基线。日常开发无需读取索引。历史验收结果仅适用于对应版本。
+
 - **当前代码与发布基线**：**已发布（`v0.5.2`）**——托管于 GitHub 仓库 `clearlove7818/waa-engineering`（全仓 **25 个公开文件**、**4 项独立技能**、零捆绑脚本／Hook／外网 CDN／后台循环）。本版本在 `v0.5.1`（`6459ee2`）基线上完成**双侧机制重构、跨技能对齐与文档双区迁移**：① **`waa-engineering` 五项机制重构与渐进披露瘦身**（正文 `SKILL.md` 由 `124 行 / 22,790 字节` 净减至 `101 行 / 16,796 字节`、降幅 **`-26.3%`**、`description` `0` 字节变化；落地目标与手段区分及 `最小止血` 豁免、交付前 `≥ 1` 破坏性反例主动证伪、Layer A 质量硬线 / Layer B 达标默认停改双层价值收敛、6 条不可突破结果底线 vs 可替代默认策略并消除纯函数碎片矛盾；按需抽出 `references/structural-refactor.md` 与 `references/delivery-handoff.md`，后者完整承接原跨会话原字交接包并新增去角色化的外部审核响应与授权 `.md` 交付记录追加协议——含读 ≠ 写、单次 vs 显式持续绑定、一次性覆盖不继承、优先仓外路径与仓内单路径指纹排除、严格文末追加 `## 交付与整改记录 · 第 <N> 轮 · <YYYY-MM-DD>`、强制回读及 `交付停笔`；同步更新 `references/review-checklist.md` 与 `references/worker-scheduling.md` 内部链接）；② **`waa-engineering-review` 三项机制升级与跨技能同步**（保持三道手动锁原样与 `description` 终态稳定：建立被审业务严格只读 / 项目外按次临时验证沙箱强制清理且沙箱受阻绝不退回业务仓 / 默认纯对话零持久化写盘三层写入隔离；新增同会话同考题显式口令连续复核、每轮新鲜核查与同会话改码降级；支持单次 `.md` 路径不向后绑定 vs 显式持续绑定先读后按轮次非破坏性追加、一次性覆盖严禁继承与路径字符串拦截不读 `loop_root`；并同步对齐结果底线与 `§4` 等效保障豁免、共享 `.md` 报告 Step 1 反锚定读序、主复核者为审核报告段落唯一持久写者及仓内单一授权 `.md` 路径指纹排除）；③ **`waa-engineering-evolve/references/upstream-sync.md` 同步校准**（第 55 行对齐无编号演进节，第 72 行同步 `Review` 三层写入边界）与 **`README.md` / `docs/使用教程.md` 迁入 `doc-vibe-map` 双区规范**。
 - **已完成验证范围**：① `v0.4.0` 既有静态全检、第 1–4 关隔离回归与 Antigravity CLI 真机验证；② `v0.5.0` 全仓静检、两套四处冻结模板逐字节一致核对、全仓强制新会话残留零检出、`skills/` 精确 4 技能发现核验与独立工友终验（`PASS`）；③ `v0.5.1` 全仓静态全检、两套四处冻结模板逐字节一致校验、反矛盾可证伪检索与两轮零历史独立工友终验放行（0 阻塞缺陷、0 维护隐患）；④ `v0.5.2` 已完成两轮独立对抗审验放行（0 阻塞缺陷、0 维护隐患），覆盖精确 25 文件 / `skills/` 20 文件 / 精确 4 份 `SKILL.md` 与 `agents/openai.yaml` 三锁校验、4 项技能元数据重算（`194 词 / 1,580 字符`）、反矛盾与去重可证伪归零检索、`/tmp` 独立隔离沙箱跨技能共享 `.md` 多轮读写与 SQLite 边界探针及收尾零残留验证，以及双文档 `doc-vibe-map` 写前门禁与 `0` 排版警告核验。
 - **仓库规模与常驻开销**：全仓共 **25 个公开文件**（根目录 4 份基础与许可文件 + `docs/` 下 1 份零代码教程分枝 + `skills/` 下 **20 份文件**覆盖 4 项独立技能，对应 Claude Code、Codex、OpenCode、Antigravity 四客户端共 `4 × 4 = 16` 个长期启用项；`skills/waa-engineering-evolve/assets/loop-template/` 内置 3 份脱敏起步文件且不含 `SKILL.md`，多技能发现精确识别 4 项技能）。4 项常驻元数据（`name + description`）纯文本参考估算合计约 **258–395 Token**（194 词 / 1,580 字符，不含宿主包装，仅作参考，正文及按需参考不设硬性字数或 Token 上限）。
-- **上游归属基线**：工程方法论改编自 `unclebob/ub-mode`（`master@3da62bf3`，MIT）、`DietrichGebert/ponytail`（`5cc61361`，MIT）与 `mattpocock/skills`（`main@0cf239c8`，MIT），未捆绑任何上游 CLI、脚本、Hook 或外网 CDN，完整提交哈希与三份 MIT 原文见 [第三方声明与上游许可](THIRD_PARTY_NOTICES.md)。
+- **上游归属基线**。主分支在原有三项来源上新增 `cursor/plugins` 的 `pstack` 子目录。各来源的固定版本与许可见[第三方声明](THIRD_PARTY_NOTICES.md)。
 - **当前未验边界**：以下四类项目仍**未验证／延后**，本版本不作超范围宣称：① OpenCode、Claude Code 与 Codex 桌面端其余三客户端的真机端到端安装、发现、手动锁与调用矩阵；② Antigravity 下的多子代理真机派发实测；③ `v0.5.0` / `v0.5.1` / `v0.5.2` 同步安装后的实机端到端演练（空私库一句话上游升级、高风险同会话松绑、`waa-engineering` 5 项新机制与两份按需参考召回率、同会话连续复核、外部临时验证沙箱及收尾清理、双侧共享 `.md` 报告往返与一次性覆盖不继承）；④ 上线后的完整 `2/6` 次候选升级回放运行。
 
 | 技能名称与目录 | 触发与门禁模式 | 当前基线与验证边界 |
@@ -113,7 +115,7 @@ waa-engineering/
 采用**四项独立技能、`skills/` 下共 20 份文件**的 Clean Code 高内聚低耦合分层（按单一职责 SRP、共同封闭 CCP、共同复用 CRP 与自动加载最小常驻原则划分，不为文件数硬塞、也不为拆而拆），是为了做到职责纯粹、四项核心技能目录均支持单独安装、按需低噪加载与新设备零跨机拷贝初始化：
 
 - **四权分立、独立安装与外部委派依赖边界**：施工（`waa-engineering`）、交付验收与冷体检（`waa-engineering-review`）、正反经验记录（`waa-engineering-capture`）与保守复盘/上游同步演进（`waa-engineering-evolve`）各自单一职责、互不串调；`Engineering` 与 `Review` 全程零接触私库，`Capture` 不要求 `Review` 先运行。**每一项核心技能目录都可单独安装运行**，所有按需参考文件均自包含在各自目录内，不依赖同级其他工程技能目录；单兵使用（`仅你处理` / `N = 0`）无需任何外部技能依赖，仅当实际启用子代理委派（`N >= 1`）时依赖客户端中已可用且获当次任务授权的 `waa-agent-delegation` 技能（不可用或未获授权时直接退回单兵执行）。
-- **`waa-engineering`（5 份文件，与 `Evolve` 对称的 4 份按需参考架构）**：作为全套中唯一自动加载的技能，正文 `SKILL.md` 精炼至 `101 行 / 16,796 字节`（较 `v0.5.1` 净瘦身 `-26.3%`），仅保留 100% 必用的目标识别、6 维对表、6 条结果底线与可替代策略、两击停损、比例验证与主动证伪、Layer A/B 双层收敛、中文交付契约与预览保护，同时彻底去重内部重复块；将 4 类低频专项按锋利触发指针分别下沉至 `references/worker-scheduling.md`（仅涉及 `N >= 1` / `K` / 并行或工友复核时读取）、`references/review-checklist.md`（仅派发内部复核工友时读取）、`references/structural-refactor.md`（仅做结构重构、遗留整理、共享契约整合或消薄透传/纯函数碎片时读取，正文 §2 保留 1 行内联底线锚点，跳过 `最小止血`/单点修/文案微调）与 `references/delivery-handoff.md`（仅交付高风险变更、用户索要跨会话交接包，或处理外部审核反馈/授权 `.md` 交付记录追加时读取，日常普通低风险编码零额外开销）。
+- **`waa-engineering`（5 份文件）** 是唯一可自动加载的入口。正文负责目标对齐、结果底线、验证、交付与预览保护。同因复发要检验防护，同一假设连续修复失败要停下复查前提。涉及工友调度时读 `references/worker-scheduling.md`，派发复核时读 `references/review-checklist.md`，结构性重构时读 `references/structural-refactor.md`，高风险交付、跨会话交接、外部反馈或授权追加交付记录时读 `references/delivery-handoff.md`。普通任务无需读取上游台账。
 - **`waa-engineering-review`（3 份文件）**：`SKILL.md` 内联占高频的 Mode A 交付验收、全部共享三层写入隔离/同会话连续复核/按需 `.md` 报告持续追加与零私库门禁、6 条结果底线与等效保障豁免、4 反作假探针、共享 `.md` 反锚定读序与三态裁决，`agents/openai.yaml` 维持 Codex 显式手动锁（57 字符）；将与 Mode A 100% 互斥且受独立上游驱动变化的 Mode B 全仓冷体检抽出为 `references/cold-health-audit.md`，Mode A 一次读完零冷体检噪音。
 - **`waa-engineering-capture`（3 份文件）**：`SKILL.md` + `agents/openai.yaml`（55 字符）+ `references/card-format.md`（内置逐字节冻结的 `经验卡/1` 模板），专注将当次观察到的踩坑、纠偏、试用复查或已验证成功阵型提炼为至多 1 张脱敏卡片。
 - **`waa-engineering-evolve`（9 份文件）**：`SKILL.md`（5 路由总控，内置 Route A 精简中断归结检测与损坏 `E-*` 拒移规则）+ `agents/openai.yaml`（52 字符）+ **4 份零重叠单一职责按需参考**（`upstream-sync.md` 负责一句话上游升级 5 态闭环/4 问标尺/基线与重看台账；`vault-archiving.md` 负责逐字节冻结 `演进记录/1` 模板与 4 步可恢复归档；`vault-bootstrap.md` 负责新机 4 分支指针保护建库；`candidate-replay.md` 负责隔离候选、`2/6` 回放与用户自选复核松绑）+ `assets/loop-template/` 下 3 份脱敏起步文件。`assets/loop-template/` 内**不含任何 `SKILL.md`**，多技能递归发现仍精确识别 4 项独立技能。
@@ -215,6 +217,10 @@ waa-engineering/
 
 以下为历史演进记录，现行规则以前文为准。
 
+### 2026-12-19 · 主分支更新，重复错误防护与组件级上游核对
+
+两个独立事件确认同因后，优先在授权范围内用结构、类型、静态检查或回归用例防止复发。保留最小止血边界。精简指令要证明替代措施覆盖原路径，同时保留低频安全约束。上游核对沿用只读提案、批准后执行的流程。
+
 ### 2026-12-17 · `v0.5.2` 正式发布：`Review` 独立验证沙箱与连续复核、`Engineering` 五项机制重构与跨技能对齐及 `doc-vibe-map` 迁移
 
 - **锚点与改动**：基于 `v0.5.1`（`6459ee2`）正式发布 `v0.5.2`，全仓由 23 文件演进为 **25 个公开文件**（`skills/` 下 **20 文件**、仍精确 4 份 `SKILL.md`、两套四处冻结模板与 `Capture` 零改动，4 项元数据为 `194 词 / 1,580 字符`、约 `258–395 Token`）：① **重构 `waa-engineering`（5 文件）**：`SKILL.md` 净瘦身 `-26.3%`（`22,790 -> 16,796` 字节、`description` `0` 字节变化），消除内部重复块并落地 5 项升级——目标与手段区分（豁免小改与 `最小止血`）、交付前 `≥ 1` 破坏性反例主动证伪、Layer A 质量硬线 / Layer B 达标默认停改双层价值收敛、6 条结果底线 vs 可替代默认策略（消除 §3.2 纯函数与 §2 反碎片矛盾），按需抽出 `references/structural-refactor.md` 与 `references/delivery-handoff.md`（承接原跨会话原字交接包并新增去角色化的外部审核响应、独立核实反馈、读 ≠ 写、单次 vs 显式持续绑定、严格文末追加 `## 交付与整改记录 · 第 <N> 轮 · <YYYY-MM-DD>`、强制回读、优先仓外与仓内单路径指纹排除及 `交付停笔`），并同步更新 `references/review-checklist.md` 与 `references/worker-scheduling.md` 内部链接；② **重构并跨技能同步 `waa-engineering-review`（3 文件）**：建立三层写入隔离（被审业务只读 / 项目外按次临时验证沙箱强制清理且沙箱受阻绝不退回业务仓 / 默认纯对话零持久化写盘，主复核者为审核报告段落唯一持久写者），保留三道手动锁原样并新增同会话同考题显式口令连续复核、每轮新鲜核查与同会话改码降级，区分单次 `.md` 路径不向后绑定与显式持续绑定先读后按轮次非破坏性追加、严禁继承一次性覆盖授权，并同步对齐结果底线与 `§4` 等效保障豁免、共享 `.md` 报告 Step 1 反锚定读序（先读原需求与旧验收报告、后读 `交付与整改记录`）及仓内单一授权报告路径指纹排除；③ **同步 `waa-engineering-evolve/references/upstream-sync.md`（L55 / L72）与迁入 `doc-vibe-map` 双区文档（`README.md`、`docs/使用教程.md`）**。
@@ -253,7 +259,7 @@ waa-engineering/
 本仓库遵循 MIT 开源许可并显式声明全部上游方法论来源与多客户端官方规格参考：
 
 - **仓库许可**：MIT License，详见 [MIT 开源许可](LICENSE)（`Copyright (c) 2026 clearlove7818`）。
-- **上游致谢与边界**：工程实践改编自 `unclebob/ub-mode`（`master@3da62bf3fcfd2034de41f30d920d2739e566171f`，MIT）、`DietrichGebert/ponytail`（`5cc61361772831d090f2f4c37129580d3be692ff`，MIT）与 `mattpocock/skills`（`main@0cf239c83ccd814b53e8d526dd7bef0e9a49aca3`，MIT），未捆绑任何上游工具、脚本、Hook 或外网 CDN，完整归属与三份 MIT 原文见 [第三方声明与上游许可](THIRD_PARTY_NOTICES.md)。
+- 上游方法均经独立适配。仓库不捆绑上游工具、脚本、Hook 或外网 CDN。
 - **多客户端 Agent Skills 官方规格参考**：[Claude Code Skills 文档][claude-code-skills] · [OpenCode Skills 文档][opencode-skills] · [Codex Skills 文档][codex-skills] · [Antigravity Skills 文档][antigravity-skills]。
 
 ## 关联模块
@@ -263,7 +269,7 @@ waa-engineering/
 | 文档 | 角色 | 唯一维护范围 |
 | --- | --- | --- |
 | [小白使用教程](docs/使用教程.md) | 零代码专题分枝 | 场景化短指令、开工动态并发模板、连续复核与共享报告追加复制话术、安装与操作边界 |
-| [第三方声明与上游许可](THIRD_PARTY_NOTICES.md) | 上游归属声明 | 三项上游方法论的完整 Commit SHA、改编与剔除边界及 MIT 原文 |
+| [第三方声明与上游许可](THIRD_PARTY_NOTICES.md) | 上游归属声明 | 各来源的完整 Commit SHA、改编与剔除边界及 MIT 原文 |
 | [MIT 开源许可](LICENSE) | 许可协议 | 本仓库 MIT License 完整授权原文 |
 
 [claude-code-skills]: https://code.claude.com/docs/en/skills

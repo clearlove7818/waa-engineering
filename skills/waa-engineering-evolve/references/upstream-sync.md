@@ -12,13 +12,13 @@ Load ONLY for **Route B (Upstream Skill Sync)** when the user's current message 
 
 ### State 1 — Read-Only Discovery, Diff & Provenance Gate (Zero Fabrication)
 1. **Check §2.1 Verified Baselines & §2.2 Revisit Ledger**:
-   - If the named upstream is registered in §2.1, diff strictly against its verified baseline Commit SHA and check whether any item in §2.2 hit its explicit revisit trigger.
+   - Resolve the requested component through §2.1a. For a repository request include all its tracked components. Compare each against its own verified §2.1 SHA, including shared inputs, renames, deletions and licensing changes. Check §2.2 revisit triggers. Distinguish new components from unrelated changes. Never infer adoption from a shared repository name.
    - If unregistered (e.g., a newly named local skill or repository), record its baseline as `未登记` and inspect the local copy or authorized repo metadata.
 2. **Provenance integrity floor**:
    - Invoking Route B with a named upstream update in the current message already authorizes **read-only** remote upstream inspection where host network/sandbox allows: verify actual repository URL, branch, exact Commit SHA, commit timestamp (UTC), and license text directly.
    - If online lookup is unavailable or denied by host network/sandbox **AND a local upstream snapshot or user-pasted diff is available**, **never fabricate a SHA or guess a license**—label the diff explicitly as `本地快照比对（远端精确 SHA 与开源协议未在线核验）` and include "1-time read-only online SHA/license verification" in State 3's approval checklist.
    - **Offline / zero-input halt branch**: if **BOTH** online remote query is unavailable/denied **AND** no local upstream snapshot or user-pasted diff/changelog is available, **STOP immediately** with zero writes and report **`无法获取上游差异，严禁凭记忆补编`** (never invent upstream changes, Commit SHAs, or license terms from memory), giving three concrete recovery options: (a) authorize a 1-time read-only online query / lift host network block, (b) provide a local upstream snapshot path, or (c) paste the upstream diff or changelog directly.
-3. **Behavioral diff (not version hype)**: identify concrete observable behavioral changes relative to the four `waa-engineering` skills (`Engineering` / `Review` / `Capture` / `Evolve`). Version bumps alone never justify adoption.
+3. **Behavioral diff**. Read the matching owner sections as data, without invoking skills. Follow changed guarantees to affected consumers only. Check the live rule against both revisions. Put source path + observable delta in column 3, owner file + heading + affected consumer in column 5 and positive/negative probes plus load delta in column 7. If unchanged, report scope and evidence with `本轮不改`. A missing target, ambiguous alias, incomplete diff or conflicting pins means `待核实`, never `已有覆盖`. Resolve by tracing the behavior in authorized sources or report the gap. Apply §4 of the Evolve entry to proposed cuts.
 4. **Optional local overlap dedup**: ONLY if `~/.config/waa-engineering/loop_root` is already validly bound and readable under current permissions, check `01-待复盘/` for local `F-*` cards pointing to the same underlying gap and merge overlapping items into one unified case (never double-count urgency). Across all six absent/abnormal states (`unbound`, `empty`, `malformed`, `broken-target`, `unreadable`, `sandbox-blocked`), **silently skip** local vault dedup—never emit `无法读取` and never ask the user for `~/.config` access.
 
 ### State 2 — Essence vs. Slop Extraction (4-Question Value Rubric)
@@ -50,9 +50,9 @@ Present a concise, plain-Chinese decision brief for a non-developer owner:
 ### State 4 — Authorized Execution, Verification & 4-Point Bookkeeping Sync
 Proceed ONLY after explicit user approval in a subsequent turn:
 1. If remote SHA/license verification was pending, run the authorized read-only check first (never fabricate).
-2. Execute the approved adaptation (or author an isolated candidate first per [candidate-replay.md](candidate-replay.md) when requested).
+2. Recheck approved source SHA, license, local owner text and scope. If they drifted, return to State 3 with the changed evidence before writing. Execute only the approved adaptation (or author an isolated candidate per [candidate-replay.md](candidate-replay.md) when requested).
 3. Run proportionate isolated verification / replay (per [candidate-replay.md](candidate-replay.md), honoring user-chosen same-session vs clean-session review mode and never impersonating an uninvolved reviewer).
-4. Sync approved bookkeeping points: (a) §2.1 Verified Baselines & §2.2 Revisit Ledger below; (b) `THIRD_PARTY_NOTICES.md` if new upstream/SHA/license adopted; (c) `README.md` (`#baseline` & evolution section top entry) + `docs/使用教程.md` when user-facing behavior changes; (d) optional `03-演进记录/E-*` via [vault-archiving.md](vault-archiving.md) ONLY if the vault is bound and user authorized recording it.
+4. After passing both probes, sync approved records together. Split a shared §2.1 row before advancing a subset. Keep every untouched component at its prior SHA. For mixed or incomplete decisions within one component retain the earlier comparison point until all deltas are accounted for. Update §2.1a owners on moves, §2.2 decisions and `THIRD_PARTY_NOTICES.md` for adopted sources. Sync `README.md` (`#baseline` and latest entry) and `docs/使用教程.md` for behavior changes. Verify every affected mapping resolves and attribution matches. Flag partial writes and withhold advancement on failure. Use [vault-archiving.md](vault-archiving.md) for optional `03-演进记录/E-*` only with a bound vault and explicit recording authority.
 5. Report truthful execution receipt (actual changed files, byte deltas, verification evidence, review mode label, and whether syncing external installs or `git commit/push` awaits separate authorization).
 
 ## 2. Verified Upstream Baselines, Revisit Ledger & Architectural Reefs
@@ -64,11 +64,33 @@ Proceed ONLY after explicit user approval in a subsequent turn:
 | `unclebob/ub-mode` (`https://github.com/unclebob/ub-mode`) | `master` | `3da62bf3fcfd2034de41f30d920d2739e566171f` | `2026-11-02T15:08:29Z` | MIT (`Copyright (c) 2026 Robert C. Martin`) | Reproduce -> make work -> clean structure; 2-strike premise stop; pre/post-refactor behavior proof; data shape/single state enum, boundary parse-once + pure core, idempotent writes/retries |
 | `DietrichGebert/ponytail` (`https://github.com/DietrichGebert/ponytail`) | default | `5cc61361772831d090f2f4c37129580d3be692ff` | `2026-12-13T04:58:39Z` | MIT (`Copyright (c) 2026 DietrichGebert`) | Delete broken complexity first; reuse existing/native code; smallest root-cause fix; data-flow caller/failure/legacy audit; severity by consequence; load/concurrency/N+1, boundary/`±1`, config/fixture/dynamic-ref search |
 | `mattpocock/skills` (`https://github.com/mattpocock/skills`) | `main` | `0cf239c83ccd814b53e8d526dd7bef0e9a49aca3` | `2026-12-16T08:07:20Z` | MIT (`Copyright (c) 2026 Matt Pocock`) | From `improve-codebase-architecture`, `codebase-design`, and `setup-matt-pocock-skills` (`domain.md`): YAGNI hotspot priority; silent single/multi-context `GLOSSARY`/`docs/adr/` read & friction-gated ADR conflict surfacing; pure-function fragmentation anti-pattern; zero-subagent single-Agent Design It Twice (autonomous on pure technical choices); 4-category dependency deepening & private internal test seams; Mode B 3-tier Chinese strength, concrete-win & deferred-interface Markdown comparison table; read-only verbal ADR/glossary reminders |
+| `cursor/plugins` (`https://github.com/cursor/plugins`) | `main` | `6ddd43568b1b1629fa4a51a7e834324e8fae88eb` | `2026-12-18T06:32:06Z` | `pstack/LICENSE` MIT (`Copyright (c) 2026 Lauren Tan`) | `correct`, `no-prose` |
+
+### 2.1a Component impact index
+
+Match the exact component name or path in its repository. Targets are relative to `skills/`. A bare `SKILL.md` denotes `waa-engineering/SKILL.md`. Locate the heading by meaning if its number changes and flag stale pointers. These are maintenance pointers, never runtime dependencies.
+
+| Upstream component | Behavior | Local owner → check also | Required contrast |
+|---|---|---|---|
+| `unclebob/ub-mode` · `SKILL.md` | premise and reproduction | `SKILL.md` §4 Execution Loop → §5 | two failed fixes with the same assumption vs two separate incidents |
+| `unclebob/ub-mode` · `SKILL.md` | state, parsing, retries | `SKILL.md` §3 guards 1–3 → `waa-engineering-review/SKILL.md` Step 3 | replay vs conflicting payload |
+| `DietrichGebert/ponytail` · `skills/ponytail/` | smallest fix and reuse | `SKILL.md` §2 and §4 | shared rule vs separate policies |
+| `DietrichGebert/ponytail` · `skills/ponytail-review/` | evidence and severity | `waa-engineering-review/SKILL.md` Steps 2–4 and §4 | real read-back vs fake save |
+| `DietrichGebert/ponytail` · `skills/ponytail-audit/` | load, boundaries, deletion | `SKILL.md` §3 guards 4–6 → `waa-engineering-review/references/cold-health-audit.md` §2 | orphan vs dynamic caller |
+| `mattpocock/skills` · `skills/engineering/codebase-design/` | seams and cohesion | `waa-engineering/references/structural-refactor.md` §2–3 → `SKILL.md` §2 | useful seam vs pass-through |
+| `mattpocock/skills` · `skills/engineering/improve-codebase-architecture/` | alternative designs and audit | `waa-engineering/references/structural-refactor.md` §4 → `waa-engineering-review/references/cold-health-audit.md` §1–3 | deep change vs minimal fix |
+| `mattpocock/skills` · `skills/engineering/setup-matt-pocock-skills/domain.md` | domain docs | `waa-engineering/references/structural-refactor.md` §1 → `waa-engineering-review/references/cold-health-audit.md` §1 | present vs absent glossary |
+| `cursor/plugins` · `pstack/skills/correct/SKILL.md` | recurrence | `SKILL.md` §4 Recurrence → §5 and `waa-engineering-evolve/SKILL.md` §3 | distinct incidents vs duplicate accounts |
+| `cursor/plugins` · `pstack/skills/no-prose/SKILL.md` | claim removal | `waa-engineering-evolve/SKILL.md` §4 → State 2 here | enforced duplicate vs rarely used permission |
+
+One §2.1 row covers all indexed components of that repo until split. After a split list exact component paths in each corresponding practices cell. Use the same scope in notices. Resolve historical file locations at both commits before narrowing the diff. Unindexed components (including `tdd` under the original Matt Pocock pin) start at `未登记`. Trace their behavior before adding a row on verified adoption. When editing local rules, reverse-check the affected owners for other upstream influences without advancing unrelated pins.
 
 ### 2.2 Rejected & Deferred Upstream Revisit Ledger (`已否决与暂缓重看台账`)
 
 | Upstream Item | Verdict | Core Reason | Revisit Trigger |
 |---|---|---|---|
+| `correct` automatic commits and instruction edits | `坚决舍弃` | Recurrence grants no write authority | Permanent |
+| `no-prose` automatic deletion, mandatory external judges and fixed experiment counts | `坚决舍弃` | Scope, privacy and safety take precedence over scores | Permanent. Consider a bounded comparison separately when authorized |
 | `mattpocock/skills` · `HTML-REPORT.md` 离线/外网 CDN 架构 HTML 报告 | `坚决舍弃` | External Tailwind/Mermaid CDNs break offline; unsolicited HTML report generation violates `Review`'s zero-persistent-write default and plain-Markdown-only report boundary (ephemeral external `/tmp` sandboxes are for self-cleaned verification only, and the sole persistent file write is an authorized plain `.md` report — single-round or explicitly ongoing-bound); multi-candidate comparison dimensions already folded cleanly into Mode B Markdown table (`cold-health-audit.md`) | Only if the user later explicitly requests a recurring browser-side visual card dashboard |
 | `mattpocock/skills` · 自动派发探索及 `3+` 并行 `design-it-twice` 子代理 | `坚决舍弃` | Violates `NO_SUBAGENT_USE` and `N/K` (especially `K = 1`) concurrency safety floors | Permanent unless global user delegation floor changes |
 | `mattpocock/skills` · 硬编码跨技能串调（`codebase-design`/`grilling`/`domain-modeling`）、行内自动改写 `GLOSSARY.md`/`docs/adr/` 与强制英文术语禁用表 | `坚决舍弃` | Breaks 4-skill standalone installability, `Review` strict business-target read-only boundary, and non-developer Chinese readability | Permanent |

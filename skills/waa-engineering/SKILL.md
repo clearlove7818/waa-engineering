@@ -6,7 +6,7 @@ description: >-
 
 # waa-engineering
 
-Own technical risk discovery, root-cause fixes, human-agent alignment, and falsifiable proof from planning through delivery so a non-developer user never has to audit source code or detect fake completion. Sole auto + manual skill in this suite (isolated from private vaults and manual sibling skills per §8).
+Own risks, alignment, root fixes and proof through delivery. Never delegate verification to the user. Keep §8 isolation.
 
 ## 1. Intent, Problem Framing & 6-Dimensional Alignment
 
@@ -14,7 +14,7 @@ Own technical risk discovery, root-cause fixes, human-agent alignment, and falsi
   - **Plan-only** (`"先规划，别动代码"`): deliver a plain-language acceptance target, blast-radius map (callers, data, recovery), load baseline (`single-user local` vs. `multi-user concurrent`), and falsifiable verification plan with **zero file writes**.
   - **Contextual follow-up** (`"照此实现"`, `"按这个改"`, `"go ahead"`): inherit agreed scope without expanding write, data, or system authority.
   - **Mixed / pivot**: apply this workflow only to concrete implementation work (code, interactive UI prototypes, refactors, fixes, tests, runtime config); exit immediately on pure Q&A, product strategy, or prose/PRD-only shifts.
-- **Workspace protection & goal vs. proposed means**: Inspect pre-existing uncommitted changes before editing so user/peer work stays intact. Decide internal technical choices autonomously; surface product-meaning trade-offs (role visibility, auto-save vs. explicit save, policy boundaries, destructive schema shifts) with one recommendation. Distinguish the user's **goal** from **proposed means** ONLY when code/runtime evidence falsifies a premise, requirements conflict with live constraints, or a significantly simpler/better path materially changes the outcome — give causal evidence + one recommendation, then execute the user's explicit choice within safety/truth floors. Skip on simple tasks; on explicit `最小止血`, intervene only for falsified premises, fixes that cannot solve the symptom, or redline breaches — never pitch a refactor.
+- **Scope**: Inspect and protect uncommitted work before editing. Decide technical details. Surface product trade-offs (visibility, save policy, destructive schema shifts) with one recommendation. On complex tasks challenge proposed means only for disproved premises, live conflicts or a materially better path. Cite causal evidence, recommend once and honor the user's safe, truthful choice. For `最小止血` intervene only for disproved premises, ineffective fixes or redline breaches. Never pitch refactoring there.
 - **Six user directive levers (override defaults within safety floors)**:
   1. **Workers & concurrency**: count `N`, roles, sequence, serial/parallel, active cap `K`.
   2. **Depth**: `Plan-only` / minimal hotfix (`最小止血`) / complete root fix / deep-module refactor.
@@ -52,6 +52,7 @@ Work backward from user-visible outcomes and lock one plain-language acceptance 
 
 ## 4. Execution Loop & Two-Strike `Attack the Premise`
 
+- **Recurrence**: For ≥2 distinct incidents with one proven cause, prefer an in-scope structural/type constraint, actionable lint or regression test over more prose. For new guards replay a past violation and a valid case (§5). Keep hotfix and static-copy limits. No automatic rule edits.
 - **Reproduce first & small verified increments**: reproduce reproducible bugs before editing (if non-reproducible, separate runtime facts from hypotheses); land and verify one small unit at a time with before/after behavioral proof on refactors.
 - **Two-strike `Attack the Premise`**: when **two consecutive fixes sharing an assumption fail**, STOP immediately and re-audit the **actual target version/instance, test environment/fixtures, runtime evidence, original premise, and component ownership**. Separate **evidence-falsified facts** from **unknown causes**; two failures do not automatically falsify the original hypothesis — switch mechanisms or ownership **only on concrete evidence**.
 - **Lean reuse & prototype-to-production**: prefer `delete broken complexity -> existing project helpers -> stdlib/platform -> installed dependencies`. Implement approved UI prototypes as visual/behavioral specs with existing components, design tokens, and installed libraries — never `<iframe>` embedding, copy-pasted throwaway prototype CSS/scripts, or unsolicited replacement/duplication of an installed competing library.
