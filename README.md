@@ -44,11 +44,11 @@ English overview: waa-engineering packages four standalone, pure-instruction Age
 
 本节为全树唯一全局基线槽，其余分枝与文档仅引用 `#baseline`，不复写版本横幅或基线表。
 
-- **发布基线**：**已发布（`v0.6.0`，2026-12-21）**——托管于公开仓库 [clearlove7818/waa-engineering][repo]（基于 `main@569b445` 完成四项技能入口瘦身与模块拆分、Codex `agents/openai.yaml` 补齐、双向协议硬化及文档单源收敛）。全仓共 **28 个公开文件**（根目录 4 份 + `docs/` 1 份 + `skills/` **23 份**，对应四客户端 `4 × 4 = 16` 个启用项），零捆绑脚本、Hook、外网 CDN 或后台循环。
-- **入口体积与常驻元数据**：`skills/` 精确含 **4 份 `SKILL.md`**，`assets/loop-template/` 含 **0 份 `SKILL.md`**（多技能递归发现精确命中 4 项）。四份入口全部严格 `< 18 KB`（彻底消除 24 KB 宿主截断隐患）：`waa-engineering` `136 行 / 14,780 B`、`waa-engineering-review` `91 行 / 15,040 B`、`waa-engineering-capture` `71 行 / 8,418 B`、`waa-engineering-evolve` `84 行 / 12,547 B`。4 项常驻元数据（`name + description`）合计 **`180 词 / 1,469 字符`**，纯文本估算约 **`234–367 Token`**（不含宿主包装）。
-- **四份 `agents/openai.yaml`**：`waa-engineering` 新增 `agents/openai.yaml`（`short_description` **61 字符**，仅含 `interface`、**不含** `allow_implicit_invocation: false`），为 Codex 提供 `/skills` 与 `$waa-engineering` 显式入口的同时保持唯一自动 + 手动触发；`waa-engineering-review`（**57 字符**）、`waa-engineering-capture`（**55 字符**）、`waa-engineering-evolve`（**52 字符**）维持 `allow_implicit_invocation: false` 三重手动锁。
+- **发布基线**：**已发布（`v0.6.1`，2026-12-21）**——托管于公开仓库 [clearlove7818/waa-engineering][repo]（基于 `v0.6.0@9b84ada` 完成 Antigravity CLI 零历史冷跑实证打磨：Mode B 冷体检高危隐患单前置、Route B 纯数据指针核读与离线本地基线预检澄清、非开发者高风险交接包分区与纯后端抽查点豁免，以及记卡 `与事实不符` 用户实证对称与自然中文回执收口）。全仓共 **28 个公开文件**（根目录 4 份 + `docs/` 1 份 + `skills/` **23 份**，对应四客户端 `4 × 4 = 16` 个启用项），零捆绑脚本、Hook、外网 CDN 或后台循环。
+- **入口体积与常驻元数据**：`skills/` 精确含 **4 份 `SKILL.md`**，`assets/loop-template/` 含 **0 份 `SKILL.md`**（多技能递归发现精确命中 4 项）。四份入口全部严格 `< 18 KB`（彻底消除 24 KB 宿主截断隐患）：`waa-engineering` `136 行 / 15,050 B`、`waa-engineering-review` `91 行 / 15,040 B`、`waa-engineering-capture` `71 行 / 8,782 B`、`waa-engineering-evolve` `84 行 / 12,602 B`。4 项常驻元数据（`name + description`）合计 **`180 词 / 1,469 字符`**，纯文本估算约 **`234–367 Token`**（不含宿主包装）。
+- **四份 `agents/openai.yaml`**：`waa-engineering` 配备 `agents/openai.yaml`（`short_description` **61 字符**，仅含 `interface`、**不含** `allow_implicit_invocation: false`），为 Codex 提供 `/skills` 与 `$waa-engineering` 显式入口的同时保持唯一自动 + 手动触发；`waa-engineering-review`（**57 字符**）、`waa-engineering-capture`（**55 字符**）、`waa-engineering-evolve`（**52 字符**）维持 `allow_implicit_invocation: false` 三重手动锁。
 - **上游归属**：采用 4 项 MIT 上游（`unclebob/ub-mode`、`DietrichGebert/ponytail`、`mattpocock/skills`、`cursor/plugins` `pstack` 子目录），固定 Commit SHA 与完整 MIT 许可原文见 [第三方声明与上游许可](THIRD_PARTY_NOTICES.md)。
-- **已验与未验边界**：已完成全仓静态与磁盘指标校验、`doc-vibe-map` 零错零告警核验、冻结模板逐字节一致核对及既有 Antigravity CLI 基础实测；以下四项仍**未验证／延后**：① OpenCode、Claude Code、Codex 桌面端三端真机端到端安装、发现、手动锁与调用矩阵；② Antigravity 多子代理真机派发实测；③ `v0.5.0`–`v0.6.0` 安装后四端实机端到端演练、按需参考召回率与真实模型上下文消耗；④ 上线后完整 `2/6` 次候选升级回放。
+- **已验与未验边界**：已完成全仓静态与磁盘指标校验、`doc-vibe-map` 零错零告警核验、冻结模板逐字节一致核对，以及 Antigravity CLI 端 `v0.6.0` 全四项技能 8 子场景隔离零历史实跑验证（底线全过、实跑抓出的 3 处摩擦已于 `v0.6.1` 收口）；以下四项仍**未验证／延后**：① OpenCode、Claude Code、Codex 桌面端三端真机端到端安装、发现、手动锁与调用矩阵；② Antigravity 多子代理真机派发及交互式终端手动 `/waa-engineering-review` 原生斜杠注入 UI 层实测；③ `v0.6.1` 安装后四端端到端演练、按需参考召回率与真实模型上下文消耗；④ 上线后完整 `2/6` 次候选升级回放。
 
 ## 仓库 28 文件结构与四项技能契约
 
@@ -111,10 +111,10 @@ waa-engineering/
 
 | 技能与文件数 | 入口体积与元数据 | 触发与 Codex 配置 | 按需参考与核心职责 |
 | --- | --- | --- | --- |
-| `waa-engineering`（6） | `136 行 / 14,780 B`；`42 词 / 347 字符` | **唯一自动 + 手动**；`openai.yaml` 61 字符（仅 `interface`，支持 `/skills` 与 `$waa-engineering`）；自动避开纯问答/战略/纯文档；零私库访问 | 正文承载目标 vs 手段、4 行对表、G1–G6 底线、同因防复发、两击停损、主动证伪与双层收敛。按需：`worker-scheduling.md`、`review-checklist.md`、`structural-refactor.md`、`delivery-handoff.md` |
+| `waa-engineering`（6） | `136 行 / 15,050 B`；`42 词 / 347 字符` | **唯一自动 + 手动**；`openai.yaml` 61 字符（仅 `interface`，支持 `/skills` 与 `$waa-engineering`）；自动避开纯问答/战略/纯文档；零私库访问 | 正文承载目标 vs 手段、4 行对表、G1–G6 底线、同因防复发、两击停损、主动证伪与双层收敛。按需：`worker-scheduling.md`、`review-checklist.md`、`structural-refactor.md`、`delivery-handoff.md` |
 | `waa-engineering-review`（4） | `91 行 / 15,040 B`；`41 词 / 316 字符` | **仅手动首次启动（三锁）** + 同会话同考题续审；`openai.yaml` 57 字符；三层写入隔离；零私库访问 | 正文内联 Mode A 交付验收、三层写入隔离、G1–G6 与等效豁免、4 反作假探针与放行门禁。按需：`cold-health-audit.md`（Mode B 冷体检）、`md-report-protocol.md`（`.md` 落盘与反锚定协议） |
-| `waa-engineering-capture`（3） | `71 行 / 8,418 B`；`53 词 / 411 字符` | **仅手动（三锁）**；`openai.yaml` 55 字符；每次显式点名；不审不改代码、不跑构建、不写 `~/.config` | 正文承载空窗拒写、草稿/入库分流、跨目录双重查重、`ENOENT`/`EPERM` 分流与 7 类脱敏。按需：`card-format.md`（冻结 `经验卡/1` 与两周可读性） |
-| `waa-engineering-evolve`（10） | `84 行 / 12,547 B`；`44 词 / 395 字符` | **仅手动（三锁）**；`openai.yaml` 52 字符；双只读默认入口；5 条不可豁免底线 vs 6 项另行授权 | 正文承载最小责任层、`no-prose` 逐条校验、5 路由分发与输出蓝图。按需：`vault-retrospective.md`（Route A）、`upstream-sync.md`（Route B）、`vault-archiving.md`（Route C）、`vault-bootstrap.md`（Route D）、`candidate-replay.md`（Route E）及 3 份起步模板 |
+| `waa-engineering-capture`（3） | `71 行 / 8,782 B`；`53 词 / 411 字符` | **仅手动（三锁）**；`openai.yaml` 55 字符；每次显式点名；不审不改代码、不跑构建、不写 `~/.config` | 正文承载空窗拒写、草稿/入库分流、跨目录双重查重、`ENOENT`/`EPERM` 分流与 7 类脱敏。按需：`card-format.md`（冻结 `经验卡/1` 与两周可读性） |
+| `waa-engineering-evolve`（10） | `84 行 / 12,602 B`；`44 词 / 395 字符` | **仅手动（三锁）**；`openai.yaml` 52 字符；双只读默认入口；5 条不可豁免底线 vs 6 项另行授权 | 正文承载最小责任层、`no-prose` 逐条校验、5 路由分发与输出蓝图。按需：`vault-retrospective.md`（Route A）、`upstream-sync.md`（Route B）、`vault-archiving.md`（Route C）、`vault-bootstrap.md`（Route D）、`candidate-replay.md`（Route E）及 3 份起步模板 |
 
 ## 核心工程防护与协作机制
 
@@ -129,7 +129,8 @@ waa-engineering/
 
 以下为历史演进记录，现行规则以前文为准。
 
-- **`2026-12-21 · v0.6.0`**：公开文件演进至 **28 份**（`skills/` 23 份）；四份入口 `SKILL.md` 全压 `< 18 KB`（元数据 `180 词 / 1,469 字符`）；新增 `waa-engineering/agents/openai.yaml`（61 字符、`interface`-only）补齐 Codex `$waa-engineering` 入口；拆出 `md-report-protocol.md` 与 `vault-retrospective.md`，补强全文件截断防护、G3 幂等与崩溃原子分离、SQLite `/tmp` 拷贝与缓存禁用、两阶段反锚定读序、`ENOENT`/`EPERM` 分流、10 项回归探针及非破坏性归档；单源瘦身双根文档并清零 `doc-vibe-map` 告警与第三方工具名。未验边界见 [全局基线与当前状态](#baseline)。
+- **`2026-12-21 · v0.6.1`**：基于 Antigravity CLI 零历史 8 场景冷跑实证打磨 3 处体验与边界细节（零架构改动、28 份文件不变）：① `Review` Mode B 冷体检将「全局连续编号隐患单」前置到「瘦身与结构重构高价值机会」之前，更贴合非开发者先避险再优化的拍板顺序；② `Evolve` Route B 明确 State 0 仅管工作流路由，按 State 1 #3 纯数据只读核对 `§2.1a` 映射文件不构成跨路由执行（同步更新 `candidate-replay.md` 探针 #2），并允许离线零输入停机时附带已登记本地基线与禁区边界（标 `待核实`）；③ `Engineering` 澄清单轮直通 4 行对表卡排布、纯后端抽查点适用性及高风险交接包非开发者文末可选分区，`Capture` 对称补齐 `与事实不符` 用户实证口径并消除回执对内部编号 `§5` 的裸露。未验边界见 [全局基线与当前状态](#baseline)。
+- **`2026-12-21 · v0.6.0`（`9b84ada`）**：公开文件演进至 **28 份**（`skills/` 23 份）；四份入口 `SKILL.md` 全压 `< 18 KB`（元数据 `180 词 / 1,469 字符`）；新增 `waa-engineering/agents/openai.yaml`（61 字符、`interface`-only）补齐 Codex `$waa-engineering` 入口；拆出 `md-report-protocol.md` 与 `vault-retrospective.md`，补强全文件截断防护、G3 幂等与崩溃原子分离、SQLite `/tmp` 拷贝与缓存禁用、两阶段反锚定读序、`ENOENT`/`EPERM` 分流、10 项回归探针及非破坏性归档；单源瘦身双根文档并清零 `doc-vibe-map` 告警与第三方工具名。
 - **`2026-12-19 · main@569b445`**：适配 `cursor/plugins` `pstack`（`6ddd4356`，MIT），新增同因复发防护（`correct`）、逐条规则价值校验（`no-prose`）与 `upstream-sync.md` 组件影响索引（`§2.1a`），并同步 `THIRD_PARTY_NOTICES.md`。
 - **`2026-12-17 · v0.5.2`（`9c5b0aa`）**：全仓 25 文件；`Engineering` 落地目标 vs 手段、主动证伪、Layer A/B 收敛、6 条结果底线与 `structural-refactor.md`/`delivery-handoff.md`；`Review` 建立三层写入隔离、同会话连续复核、共享 `.md` 反锚定与等效豁免；双根文档迁入 `doc-vibe-map` 双区规范。
 - **`2026-12-17 · v0.5.1`（`6459ee2`）**：`Review` Mode A/B 新增单次指定独立 `.md` 路径新建/非破坏性追加、回读核验与精简回执，守住业务只读与私库零访问。

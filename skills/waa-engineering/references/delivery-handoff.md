@@ -14,6 +14,8 @@ Provide a ready-to-paste chat handoff block whenever the user requests one — o
 
 Emit verbatim user quotes strictly in chat — never write them into public tracked repository files or private vaults.
 
+When emitting a proactive high-risk handoff packet to a non-developer user, place it at the end under a clearly separated optional heading (e.g., `可选：跨会话独立复核交接包（仅当你打算另开新会话复核时整段复制；直接沿用本结果可忽略）`, or a collapsible `<details>` block where host Markdown supports it) so technical hashes never overwhelm the plain-Chinese delivery summary.
+
 ### Canonical Content Version Fingerprint (Exact Recipe)
 
 Compute one deterministic content-based fingerprint for every delivery lock, handoff packet, and review boundary — **never** use branch name, wall-clock timestamp, or `HEAD` SHA alone when the working tree is dirty:

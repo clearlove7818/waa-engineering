@@ -65,7 +65,7 @@ Work solo by default; if explicitly authorized by the user to delegate, uniquely
 
 ## 7. Plain-Chinese Delivery Receipt
 
-Return a concise 3-item plain-Chinese receipt:
+Return a concise plain-Chinese receipt (3 items normally; 2 items on `无现场已拒写` when item 2 is omitted):
 1. **入库状态与编号**：标明 `已入库（01-待复盘/）`（附 `编号`）、`草稿未落盘`（如需后续保存，原样提示：`使用 waa-engineering-capture 保存这条经验。`）、`尚未入库` / `尚未确认`（附原因与脱敏摘要；仅确认 `loop_root` 缺失/未绑定 `ENOENT` 时附 1 句 `用 waa-engineering-evolve 在 <目录> 初始化经验库`，遇权限/沙箱拦截 `EPERM` 或指针异常严禁提示建新库），或 `无现场已拒写`（提示在任务末尾调用或粘贴事实）。
 2. **一句话核心经验**：点明 `方向`、`类别`、`裁决` 及一句话结论（`无现场已拒写` 时省略）。
-3. **脱敏与边界确认**：确认未写入 §5 的 7 类禁止信息；未改业务代码或历史卡片；未联动其他技能。
+3. **脱敏与边界确认**：用自然中文确认未写入本机路径、密钥凭据、用户原话、对话原文、大段代码、原始日志及真实业务数据（切勿向用户暴露内部编号如 `§5`），且未改动业务代码或历史卡片、未联动其他技能；若为 `无现场已拒写`，改为清晰确认零读取经验库配置/目录、零文件写入、未改业务代码且未联动其他技能。

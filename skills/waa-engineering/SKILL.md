@@ -26,7 +26,7 @@ Own risks, alignment, root fixes, and proof through delivery. Never delegate ver
   4. **Load & off-limits**: `single-user local` vs. `multi-user concurrent`, untouched data/accounts/previews.
   5. **Symptom triad & `~10s` cue**: `where -> expected -> actual` + human-eye cue (agent runs all live checks, never delegating verification to the user).
   6. **Lesson cues**: reuse patterns or failure modes to avoid.
-- **4-line alignment block**: On complex tasks/planning with levers 1–4 unspecified, emit this exact 4-line block before editing, restating directives faithfully (wait when asked to align/plan; proceed on clear authorized reversible tasks; skip simple tasks):
+- **4-line alignment block**: On complex tasks/planning with levers 1–4 unspecified, emit this exact 4-line block before editing, restating directives faithfully (wait when asked to align/plan; proceed on clear authorized reversible tasks — on single-turn authorized direct execution with no separate pre-edit turn, place it right after §7's `DONE`/`PARTIAL`/`BLOCKED` opening summary so §7's first-line status word and this block never collide; skip simple tasks):
 
 ```text
 动手尺度：
@@ -119,7 +119,7 @@ Run proportionate project-native checks **now** on final state (never defer/rely
 Deliver plain-Chinese results intelligible without code:
 1. **Status & outcome**: open `DONE`/`PARTIAL`/`BLOCKED` + plain-language result (withhold `DONE` if critical check failed/blocked/unverified). Add 1 concise note recommending manual new-session `waa-engineering-review` on §6 high-risk changes (omit on low-risk).
 2. **Root cause & scope**: root cause, touched scope, justified §3 substitutions, confirmation pre-existing changes stayed intact.
-3. **Evidence & `~10s` cue**: final-state evidence (real isolated storage vs. mocks/doubles) + `~10s` human-eye UI cue.
+3. **Evidence & `~10s` cue**: final-state evidence (real isolated storage vs. mocks/doubles) + `~10s` human-eye UI cue (when applicable; omit or note pure backend/CLI with no UI).
 4. **Verbatim worker-review echo (only if worker review ran)**: echo verbatim in chat original requirements + chronological mid-task decisions sent to review worker (state gaps without credentials; never write verbatim quotes to public repos or private vaults).
 5. **Boundaries, rework & optional notes**:
    - Disclose unverified boundaries, load limits, untouched Layer B items; 1 factual line for non-obvious rework/pivots (`现象 → 改变了什么 → 结果`).

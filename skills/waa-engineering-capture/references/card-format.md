@@ -32,7 +32,7 @@ Replace every single-select placeholder with **one** valid enum value matching t
 
 - **`裁决`** (pick one, scoped strictly to `声明`):
   - `已证实`: directly supported by observed evidence in this session or concrete verified user-supplied evidence.
-  - `与事实不符`: directly falsified/contradicted by observed evidence.
+  - `与事实不符`: directly falsified/contradicted by observed evidence in this session or concrete verified user-supplied falsifying facts (explicitly tagged as `用户提供事实` under `证据`, never disguised as direct session observation).
   - `尚未证实`: evidence is incomplete, simulated-only where real runtime proof is needed, or key boundaries remain unobserved (never disguise `尚未证实` as `已证实`).
 
 ## Verbatim `经验卡/1` Template

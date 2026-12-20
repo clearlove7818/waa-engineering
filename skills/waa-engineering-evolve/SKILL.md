@@ -15,7 +15,7 @@ Act as the conservative, evidence-gated evolution governor for the four-skill `w
 - **Full-file context & truncation guard**: if this `SKILL.md` was truncated on host injection or after compaction, read the complete `SKILL.md` and the single active route reference from disk before acting; read full target skill/owner files when evaluating changes.
 - **Dual read-only default entry routes** (zero writes until explicitly authorized):
   - **Route A — Private Vault Retrospective (`私库卡片复盘`)**: load [references/vault-retrospective.md](references/vault-retrospective.md) to triage `01-待复盘/` and open `03-演进记录/` (respecting any user-specified focus) and deliver at most **one** testable recommendation or `本轮不改 (No change this round)`.
-  - **Route B — One-Sentence Upstream Skill Sync (`一句话上游升级闭环`)**: when the user's current message invokes `waa-engineering-evolve` for an upstream skill/repo update (e.g., `"上游 XXX skill 有更新"`, `"核对上游"`), that request immediately authorizes **read-only** upstream inspection (remote lookup where host network/sandbox allows, or local snapshot/user-pasted diff) against [references/upstream-sync.md §2.1](references/upstream-sync.md) (or any user-named upstream). **Bypass `loop_root` prerequisites**, load [references/upstream-sync.md](references/upstream-sync.md) ONLY, and **HARD-STOP at State 3 Decision Brief with zero writes**.
+  - **Route B — One-Sentence Upstream Skill Sync (`一句话上游升级闭环`)**: when the user's current message invokes `waa-engineering-evolve` for an upstream skill/repo update (e.g., `"上游 XXX skill 有更新"`, `"核对上游"`), that request immediately authorizes **read-only** upstream inspection (remote lookup where host network/sandbox allows, or local snapshot/user-pasted diff) against [references/upstream-sync.md §2.1](references/upstream-sync.md) (or any user-named upstream). **Bypass `loop_root` prerequisites**, load [references/upstream-sync.md](references/upstream-sync.md) ONLY as the active workflow reference, and **HARD-STOP at State 3 Decision Brief with zero writes**.
 - **Non-overridable duty floors (NEVER waived under any session authorization)**:
   1. Never self-approve or unilaterally activate own skill upgrades.
   2. Never auto-chain or invoke `waa-engineering`, `waa-engineering-review`, or `waa-engineering-capture`.
@@ -60,7 +60,7 @@ For both routes, assess each changed instruction claim. Trace mechanical guarant
 
 ## 5. On-Demand Modular Reference Router
 
-Load ONLY the single matching reference file for the active branch (never pre-load unrelated branches):
+Load ONLY the single matching reference file for workflow execution on the active branch (never pre-load unrelated branches):
 
 | Route / Authorized Branch | Reference Module | Scope |
 |---|---|---|
