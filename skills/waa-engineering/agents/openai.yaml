@@ -1,0 +1,4 @@
+interface:
+  display_name: "waa Engineering"
+  short_description: "Plan, build, refactor, and verify code with falsifiable proof"
+  default_prompt: "Use $waa-engineering to plan, implement, refactor, or fix this task with root-cause rigor and falsifiable end-state proof."

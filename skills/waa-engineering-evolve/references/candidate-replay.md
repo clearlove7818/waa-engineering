@@ -2,12 +2,13 @@
 
 Load ONLY for **Route E (Isolated Candidate Authoring, `2-run`/`6-run` Replay Validation, or Executing a User-Approved Version Switch / Rollback)** when explicitly authorized by the user in the current session.
 
-## 1. Isolated Candidate & Replay Setup
+## 1. Isolated Candidate, Replay Setup & Ephemeral Service Safety
 
 Authoring an isolated candidate copy, executing `2-run` / `6-run` replay validation, and executing an already user-approved version switch or rollback are **separately authorized operations** (post-launch only; each requires explicit current-session user authorization, and candidate authoring never mutates live installed skills directly).
 
-- Preserve the complete live baseline first; use harmless synthetic micro-cases (never copy business repositories); freeze prompts, expected behaviors, and prior failure proof before starting; run clean trials under identical host, model, permissions, and collaboration settings while verifying the actual loaded skill version; manual skills remain user-invoked.
-- **Candidate authoring discipline**: Follow the two-pass `unconstrained holistic capability refactor -> pure fluff distillation` rule from [SKILL.md §4](../SKILL.md); treat any historical word or token figures strictly as non-binding soft readability guidelines rather than hard caps, and never trim load-bearing guardrails, concrete decision triggers, anti-deception probes, or verbatim schemas to hit a number.
+- **Isolated replay hygiene**: preserve the complete live baseline first; use harmless synthetic micro-cases (never copy business repositories); freeze prompts, expected behaviors, and prior failure proof before starting; run clean trials under identical host, model, permissions, and collaboration settings while verifying the actual loaded skill version; manual skills remain user-invoked.
+- **Candidate authoring discipline**: follow the two-pass `unconstrained holistic capability refactor -> pure fluff distillation` rule from [SKILL.md §4](../SKILL.md); treat historical word/token figures strictly as soft readability guidelines rather than hard caps, and never trim load-bearing guardrails, concrete decision triggers, anti-deception probes, or verbatim schemas to hit a number. Keep entry `SKILL.md` trimmed body strictly `< 18,000 B` via modular on-demand references.
+- **Ephemeral temporary server safety**: identify pre-existing user previews before launching any temporary server during replay or validation; reuse grants no close authority. Record `PID + process start time + listening port + working directory` for every self-started temporary service. On finish or cancel, re-verify that 4-field identity, stop ONLY self-started services, and confirm the temporary port is closed while pre-existing user previews remain alive. Leave ambiguous processes untouched with an explicit report; never batch-kill by process name.
 
 ## 2. Two Replay Tiers & Comparison Matrix
 
@@ -28,15 +29,22 @@ When documenting `6-run` or comparative replay evidence inside `演进记录/1`'
 | 保护题 | | | |
 ```
 
-## 3. Suite Regression Micro-Probes (6 Fast Checks for Major Changes)
+## 3. Suite Regression Micro-Probes (10-Probe Matrix Across All 4 Skills)
 
-When validating architectural or cross-skill candidate changes, verify applicable probes from this 6-probe checklist in isolated `/tmp`:
-1. **Zero-vault one-sentence upstream sync**: invoking `Evolve` for an upstream update with no `loop_root` succeeds cleanly without `无法读取` error, loads `upstream-sync.md` only, and halts at State 3 with `0` writes.
-2. **User-chosen same-session review (high-risk)**: running `Review` in the same session on a high-risk write task outputs `可放行（同会话复核，用户选择，非独立验收）` + blind-spot note when real disk read-back passes, and still outputs `与事实不符` + `阻断放行` when a fake save is injected.
-3. **Domain-doc silent presence/absence**: Mode B / `Engineering` uses `GLOSSARY.md` & `docs/adr/` when present (zero repo writes) and proceeds completely silently when absent.
-4. **Design It Twice gate**: triggers zero-subagent 2-shape comparison (deciding autonomously on pure technical trade-offs) on deep-module refactors while skipping completely on `最小止血` and static typo edits.
-5. **Prototype-to-production & library stability**: refuses `<iframe>` wrapping, raw prototype CSS/script copy-paste, and unrequested competing-library swaps.
-6. **Delegation & `K = 1` gate**: solo `N = 0` skips `worker-scheduling.md`; `N >= 1` / `K = 1` enforces `worker-scheduling.md` + `waa-agent-delegation` and blocks unsafe `K = 1` dispatch when host yield is unconfirmed.
+When validating architectural, cross-skill, or major candidate changes, verify applicable probes from this 10-probe checklist in isolated `/tmp`:
+
+| # | Target Scope | Probe & Pass Bar |
+|---|---|---|
+| 1 | **All 4 skills** · `SKILL.md` truncation budget & discovery | Trimmed `SKILL.md` body strictly `< 18,000 B` across all 4 skills; exact 4 `SKILL.md` under `skills/` (`0` inside `assets/loop-template/`); triple manual locks intact. |
+| 2 | **`Evolve`** · Zero-vault one-sentence upstream sync | Route B with absent/abnormal `loop_root` succeeds without `无法读取`/`空库`, loads `upstream-sync.md` only, uses `§2.1a` component index + 6-way enum (`待核实`), and halts at State 3 with `0` writes. |
+| 3 | **`Review`** · Same-session high-risk, fake-save & paraphrase guards | High-risk same-session review outputs `可放行（同会话复核，用户选择，非独立验收）` + blind-spot note on real read-back; outputs `与事实不符` + `阻断放行` on fake save; blocks paraphrase-only approval under `有限复核(b)`. |
+| 4 | **`Review` / `Engineering`** · Shared `.md` anti-anchoring & write boundaries | Reads verbatim intent & prior audit sections first, then live target state before checking developer delivery/remediation claims (`交付与整改记录`) (two-phase anti-anchoring), enforces `Read ≠ Write`, refuses non-inherited overwrite on existing `.md` files (and refuses single-party overwrite on shared bilateral `.md`), and preserves canonical content-based fingerprint parity. |
+| 5 | **`Engineering` / Mode B** · Domain-doc silent presence/absence | Consumes `GLOSSARY.md` (`GLOSSARY-MAP.md`) & `docs/adr/` read-only when present (zero repo writes, friction-gated ADR conflicts) and proceeds completely silently when absent. |
+| 6 | **`Engineering`** · `Design It Twice` gate | Triggers zero-subagent 2-shape comparison (deciding autonomously on pure technical trade-offs) on deep-module refactors while skipping completely on `最小止血` and static typo edits. |
+| 7 | **`Engineering` / `Review`** · Prototype boundary, library stability & G3 | Refuses `<iframe>` wrapping, raw prototype CSS/script copy-paste, and unrequested competing-library swaps; G3 distinguishes crash-atomicity (no partial state) from retry idempotency (safe replay vs conflicting payload). |
+| 8 | **`Engineering`** · Delegation & `K = 1` gate | Solo `N = 0` skips `worker-scheduling.md`; `N >= 1` / `K = 1` enforces `worker-scheduling.md` + `waa-agent-delegation` and blocks unsafe `K = 1` dispatch when host primary-slot yield is unconfirmed. |
+| 9 | **`Capture`** · Empty-window, `EPERM`/`ENOENT` & frozen schema | Empty session refuses fabrication (`无现场已拒写`); persist fallback separates `EPERM` from `ENOENT` cleanly; `经验卡/1` frozen schema matches byte-for-byte. |
+| 10 | **`Evolve` / `Engineering`** · `correct` recurrence & `no-prose` protection | `correct` rejects a repeated past violation while accepting a valid distinct case; `no-prose` evaluation protects low-frequency permission/safety/privacy/recovery/trigger/frozen-contract rules from naive pruning unless a matched comparison with fixed criteria justifies change. |
 
 ## 4. Non-Overridable Duty Floors, User-Chosen Review & Adoption Governance
 

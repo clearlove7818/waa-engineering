@@ -13,7 +13,7 @@ This repository (`waa-engineering`) distills and adapts engineering practices fr
 
 ## Adaptation Notes
 
-- **`cursor/plugins`** [pstack](https://github.com/cursor/plugins/tree/6ddd43568b1b1629fa4a51a7e834324e8fae88eb/pstack) contributed the ideas of preventing recurring errors (`correct`) and testing the value of individual instructions (`no-prose`). Automatic edits, commits, destructive pruning and external judging are excluded. The license below covers the pstack subtree.
+- **`cursor/plugins`** (`pstack/`): contributed the ideas of preventing recurring errors (`correct`) and testing the value of individual instructions (`no-prose`). Automatic edits, commits, destructive pruning and external judging are excluded. The license below covers the pstack subtree.
 
 - **From `unclebob/ub-mode`**: Distilled the workflow discipline of reproducing failures before editing, making behavior work before cleaning structure, stopping after two consecutive failed fixes under the same premise, verifying behavior before and after refactoring, and the first three engineering guardrails (data shape / single state enum, boundary validation with pure core rules, and idempotent writes/retries).
 - **From `DietrichGebert/ponytail`**: Distilled the minimalism and audit discipline of deleting broken complexity before adding code, preferring existing helpers and native platform capabilities, choosing the smallest root-cause change, tracing callers, failure paths, and legacy entrypoints along live data flows, judging severity by real consequence, and the remaining three engineering guardrails (explicit load assumptions with concurrency/N+1 checks, boundary and `±1` probing, and searching configs/fixtures/dynamic string references before deletion).

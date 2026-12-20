@@ -8,7 +8,7 @@ Load ONLY for **Route B (Upstream Skill Sync)** when the user's current message 
 
 ### State 0 — Direct Route B Entry
 - Confirm the user's current message explicitly invoked `waa-engineering-evolve` and named an upstream skill, repository, or sync check.
-- Load this file only (do not load archiving, bootstrap, or replay references during read-only evaluation).
+- Load this file only (do not load retrospective, archiving, bootstrap, or replay references during read-only evaluation).
 
 ### State 1 — Read-Only Discovery, Diff & Provenance Gate (Zero Fabrication)
 1. **Check §2.1 Verified Baselines & §2.2 Revisit Ledger**:
@@ -19,7 +19,7 @@ Load ONLY for **Route B (Upstream Skill Sync)** when the user's current message 
    - If online lookup is unavailable or denied by host network/sandbox **AND a local upstream snapshot or user-pasted diff is available**, **never fabricate a SHA or guess a license**—label the diff explicitly as `本地快照比对（远端精确 SHA 与开源协议未在线核验）` and include "1-time read-only online SHA/license verification" in State 3's approval checklist.
    - **Offline / zero-input halt branch**: if **BOTH** online remote query is unavailable/denied **AND** no local upstream snapshot or user-pasted diff/changelog is available, **STOP immediately** with zero writes and report **`无法获取上游差异，严禁凭记忆补编`** (never invent upstream changes, Commit SHAs, or license terms from memory), giving three concrete recovery options: (a) authorize a 1-time read-only online query / lift host network block, (b) provide a local upstream snapshot path, or (c) paste the upstream diff or changelog directly.
 3. **Behavioral diff**. Read the matching owner sections as data, without invoking skills. Follow changed guarantees to affected consumers only. Check the live rule against both revisions. Put source path + observable delta in column 3, owner file + heading + affected consumer in column 5 and positive/negative probes plus load delta in column 7. If unchanged, report scope and evidence with `本轮不改`. A missing target, ambiguous alias, incomplete diff or conflicting pins means `待核实`, never `已有覆盖`. Resolve by tracing the behavior in authorized sources or report the gap. Apply §4 of the Evolve entry to proposed cuts.
-4. **Optional local overlap dedup**: ONLY if `~/.config/waa-engineering/loop_root` is already validly bound and readable under current permissions, check `01-待复盘/` for local `F-*` cards pointing to the same underlying gap and merge overlapping items into one unified case (never double-count urgency). Across all six absent/abnormal states (`unbound`, `empty`, `malformed`, `broken-target`, `unreadable`, `sandbox-blocked`), **silently skip** local vault dedup—never emit `无法读取` and never ask the user for `~/.config` access.
+4. **Optional local overlap dedup**: ONLY if `~/.config/waa-engineering/loop_root` is already validly bound and readable under current permissions, check `01-待复盘/` for local `F-*` cards pointing to the same underlying gap and merge overlapping items into one unified case (never double-count urgency). Across all six absent/abnormal vault states listed in the header above, **silently skip** local vault dedup—never emit `无法读取` or `空库` and never prompt for `~/.config` access.
 
 ### State 2 — Essence vs. Slop Extraction (4-Question Value Rubric)
 
@@ -32,11 +32,11 @@ Evaluate every substantive upstream delta against all four questions—guided by
 | **Q3 正反例与冲突** | Does the adapted rule stay zero-regression on daily fast paths (`最小止血`, static typo guard, solo `N = 0`, Mode A vs Mode B isolation, autonomous internal technical decisions)? | Reject or add an explicit boundary guardrail whenever an upstream rule creates false friction or conflicts with existing contracts. |
 | **Q4 红线与合规** | Does it preserve all suite invariants (§2.3 reefs), keep frontmatter lean, and satisfy upstream license/attribution requirements? | Any redline breach or missing license/SHA check must be resolved or gated before editing. |
 
-Classify every substantive delta in this **7-Column Evaluation Rubric** using one of 5 verdicts (`采纳适配` / `降级留原则` / `已有覆盖` / `暂缓观察` / `坚决舍弃`):
+Classify every substantive delta in this **7-Column Evaluation Rubric** using one of 6 verdicts (`采纳适配` / `降级留原则` / `已有覆盖` / `暂缓观察` / `坚决舍弃` / `待核实`):
 
-| 上次核实基线 | 本次核实提交 | 行为变化（精华内核 vs 剥离糟粕） | 解决的实见问题 / 高频盲区 | 目标模块 | 处置 | 代价与重看条件 |
+| 上次核实基线 | 本次核实提交 | 来源路径 + 行为变化（精华内核 vs 剥离糟粕） | 解决的实见问题 / 高频盲区 | 目标模块（归属文件 + 章节 + 受影响使用方） | 处置 | 正反例探针、加载增量、代价与重看条件 |
 |---|---|---|---|---|---|---|
-| `<baseline-sha 或 未登记>` | `<new-sha 或 本地快照>` | `<essence vs discarded slop>` | `<F-* ID / 真实盲区 / 暂无>` | `<具体技能或参考文件 / 无>` | `<五选一>` | `<字节/维护成本 + 精确重看触发条件>` |
+| `<baseline-sha 或 未登记>` | `<new-sha 或 本地快照>` | `<upstream path + observable essence vs discarded slop>` | `<F-* ID / 真实盲区 / 暂无>` | `<owner file + heading + affected consumers / 无>` | `<六选一>` | `<positive/negative probes + load/byte delta + cost + exact revisit trigger>` |
 
 ### State 3 — Decision Brief & Mandatory HARD STOP (`⏸ 等待用户拍板`)
 Present a concise, plain-Chinese decision brief for a non-developer owner:
@@ -47,12 +47,12 @@ Present a concise, plain-Chinese decision brief for a non-developer owner:
 
 **HARD STOP**: end the turn with **ZERO writes** to skills, repository docs, installed copies, or the private vault. Proposing a plan never grants write authorization.
 
-### State 4 — Authorized Execution, Verification & 4-Point Bookkeeping Sync
+### State 4 — Authorized Execution, Verification & Bookkeeping Sync
 Proceed ONLY after explicit user approval in a subsequent turn:
 1. If remote SHA/license verification was pending, run the authorized read-only check first (never fabricate).
 2. Recheck approved source SHA, license, local owner text and scope. If they drifted, return to State 3 with the changed evidence before writing. Execute only the approved adaptation (or author an isolated candidate per [candidate-replay.md](candidate-replay.md) when requested).
 3. Run proportionate isolated verification / replay (per [candidate-replay.md](candidate-replay.md), honoring user-chosen same-session vs clean-session review mode and never impersonating an uninvolved reviewer).
-4. After passing both probes, sync approved records together. Split a shared §2.1 row before advancing a subset. Keep every untouched component at its prior SHA. For mixed or incomplete decisions within one component retain the earlier comparison point until all deltas are accounted for. Update §2.1a owners on moves, §2.2 decisions and `THIRD_PARTY_NOTICES.md` for adopted sources. Sync `README.md` (`#baseline` and latest entry) and `docs/使用教程.md` for behavior changes. Verify every affected mapping resolves and attribution matches. Flag partial writes and withhold advancement on failure. Use [vault-archiving.md](vault-archiving.md) for optional `03-演进记录/E-*` only with a bound vault and explicit recording authority.
+4. After passing positive and negative probes (past violation rejected + valid case accepted), sync approved records together. Split a shared §2.1 row before advancing a subset. Keep every untouched component at its prior SHA. For mixed or incomplete decisions within one component retain the earlier comparison point until all deltas are accounted for. Update §2.1a owners on moves, §2.2 decisions and `THIRD_PARTY_NOTICES.md` for adopted sources. Sync `README.md` (`#baseline` and latest entry) and `docs/使用教程.md` for behavior changes. Verify every affected mapping resolves and attribution matches. Flag partial writes and withhold advancement on failure. Use [vault-archiving.md](vault-archiving.md) for optional `03-演进记录/E-*` only with a bound vault and explicit recording authority.
 5. Report truthful execution receipt (actual changed files, byte deltas, verification evidence, review mode label, and whether syncing external installs or `git commit/push` awaits separate authorization).
 
 ## 2. Verified Upstream Baselines, Revisit Ledger & Architectural Reefs
@@ -68,22 +68,22 @@ Proceed ONLY after explicit user approval in a subsequent turn:
 
 ### 2.1a Component impact index
 
-Match the exact component name or path in its repository. Targets are relative to `skills/`. A bare `SKILL.md` denotes `waa-engineering/SKILL.md`. Locate the heading by meaning if its number changes and flag stale pointers. These are maintenance pointers, never runtime dependencies.
+Match the exact component name or repo-scoped path (`owner/repo:path`) in its upstream repository. Local targets are relative to `skills/`. A bare `SKILL.md` denotes `waa-engineering/SKILL.md`. Locate the heading by meaning if its number changes and flag stale pointers. These are maintenance pointers, never runtime dependencies.
 
 | Upstream component | Behavior | Local owner → check also | Required contrast |
 |---|---|---|---|
-| `unclebob/ub-mode` · `SKILL.md` | premise and reproduction | `SKILL.md` §4 Execution Loop → §5 | two failed fixes with the same assumption vs two separate incidents |
-| `unclebob/ub-mode` · `SKILL.md` | state, parsing, retries | `SKILL.md` §3 guards 1–3 → `waa-engineering-review/SKILL.md` Step 3 | replay vs conflicting payload |
-| `DietrichGebert/ponytail` · `skills/ponytail/` | smallest fix and reuse | `SKILL.md` §2 and §4 | shared rule vs separate policies |
-| `DietrichGebert/ponytail` · `skills/ponytail-review/` | evidence and severity | `waa-engineering-review/SKILL.md` Steps 2–4 and §4 | real read-back vs fake save |
-| `DietrichGebert/ponytail` · `skills/ponytail-audit/` | load, boundaries, deletion | `SKILL.md` §3 guards 4–6 → `waa-engineering-review/references/cold-health-audit.md` §2 | orphan vs dynamic caller |
-| `mattpocock/skills` · `skills/engineering/codebase-design/` | seams and cohesion | `waa-engineering/references/structural-refactor.md` §2–3 → `SKILL.md` §2 | useful seam vs pass-through |
-| `mattpocock/skills` · `skills/engineering/improve-codebase-architecture/` | alternative designs and audit | `waa-engineering/references/structural-refactor.md` §4 → `waa-engineering-review/references/cold-health-audit.md` §1–3 | deep change vs minimal fix |
-| `mattpocock/skills` · `skills/engineering/setup-matt-pocock-skills/domain.md` | domain docs | `waa-engineering/references/structural-refactor.md` §1 → `waa-engineering-review/references/cold-health-audit.md` §1 | present vs absent glossary |
-| `cursor/plugins` · `pstack/skills/correct/SKILL.md` | recurrence | `SKILL.md` §4 Recurrence → §5 and `waa-engineering-evolve/SKILL.md` §3 | distinct incidents vs duplicate accounts |
-| `cursor/plugins` · `pstack/skills/no-prose/SKILL.md` | claim removal | `waa-engineering-evolve/SKILL.md` §4 → State 2 here | enforced duplicate vs rarely used permission |
+| `unclebob/ub-mode:SKILL.md` | premise and reproduction | `SKILL.md` §4 Execution Loop → §5 | two failed fixes with the same assumption vs two separate incidents |
+| `unclebob/ub-mode:SKILL.md` | state, parsing, retries | `SKILL.md` §3 guards 1–3 → `waa-engineering-review/SKILL.md` Step 3 | replay vs conflicting payload |
+| `DietrichGebert/ponytail:skills/ponytail/` | smallest fix and reuse | `SKILL.md` §2 and §4 → `waa-engineering-review/SKILL.md` Step 4 | shared rule vs separate policies |
+| `DietrichGebert/ponytail:skills/ponytail-review/` | evidence and severity | `waa-engineering-review/SKILL.md` Steps 2–4 and §4 | real read-back vs fake save |
+| `DietrichGebert/ponytail:skills/ponytail-audit/` | load, boundaries, deletion | `SKILL.md` §3 guards 4–6 → `waa-engineering-review/SKILL.md` Step 3 and `waa-engineering-review/references/cold-health-audit.md` §2 | orphan vs dynamic caller |
+| `mattpocock/skills:skills/engineering/codebase-design/` | seams and cohesion | `waa-engineering/references/structural-refactor.md` §2–3 → `SKILL.md` §2 and `waa-engineering-review/references/cold-health-audit.md` §2.6 | useful seam vs pass-through |
+| `mattpocock/skills:skills/engineering/improve-codebase-architecture/` | alternative designs and audit | `waa-engineering/references/structural-refactor.md` §4 → `waa-engineering-review/references/cold-health-audit.md` §1–3 | deep change vs minimal fix |
+| `mattpocock/skills:skills/engineering/setup-matt-pocock-skills/domain.md` | domain docs | `waa-engineering/references/structural-refactor.md` §1 → `waa-engineering-review/references/cold-health-audit.md` §1 | present vs absent glossary |
+| `cursor/plugins:pstack/skills/correct/SKILL.md` | recurrence | `SKILL.md` §4 Recurrence → §5 and `waa-engineering-evolve/references/vault-retrospective.md` | distinct incidents vs duplicate accounts |
+| `cursor/plugins:pstack/skills/no-prose/SKILL.md` | claim removal | `waa-engineering-evolve/SKILL.md` §4 → State 2 here | enforced duplicate vs rarely used permission |
 
-One §2.1 row covers all indexed components of that repo until split. After a split list exact component paths in each corresponding practices cell. Use the same scope in notices. Resolve historical file locations at both commits before narrowing the diff. Unindexed components (including `tdd` under the original Matt Pocock pin) start at `未登记`. Trace their behavior before adding a row on verified adoption. When editing local rules, reverse-check the affected owners for other upstream influences without advancing unrelated pins.
+One §2.1 row covers all indexed components of that repo until split. After a split list exact component paths in each corresponding practices cell. Use the same scope in notices. Resolve historical file locations at both commits before narrowing the diff. Unindexed components start at `未登记`; trace their behavior before adding a row on verified adoption. Specifically, while interface-surface testing in `waa-engineering/SKILL.md` §5 already reflects anti-refactor testing principles, the upstream `mattpocock/skills` `tdd` component itself remains `未登记` pending a formal diff and pin. When editing local rules, reverse-check the affected owners for other upstream influences without advancing unrelated pins.
 
 ### 2.2 Rejected & Deferred Upstream Revisit Ledger (`已否决与暂缓重看台账`)
 
@@ -98,8 +98,8 @@ One §2.1 row covers all indexed components of that repo until split. After a sp
 
 ### 2.3 Suite-Specific Architectural Reefs (`本仓不可碰暗礁`)
 
-1. **Four-skill standalone installability & exact discovery**: each `skills/waa-engineering*/` folder must work standalone with zero sibling-skill dependencies; `skills/` must contain **exact 4 `SKILL.md`** files (`assets/loop-template/` must stay zero-`SKILL.md`).
+1. **Four-skill standalone installability & exact discovery**: each `skills/waa-engineering*/` folder must work standalone with zero sibling-skill dependencies; `skills/` must contain **exact 4 `SKILL.md`** files (1 auto-invocable core skill `waa-engineering` + 3 manual-only skills; `assets/loop-template/` must stay zero-`SKILL.md`).
 2. **Zero private-vault contamination**: `waa-engineering` and `waa-engineering-review` must maintain strictly `0` reads/writes to `~/.config/waa-engineering/` or any private vault.
-3. **Triple manual locks**: `Review`, `Capture`, and `Evolve` must preserve `disable-model-invocation: true`, `agents/openai.yaml` (`allow_implicit_invocation: false`), and `MANUAL-ONLY.` prefix verbatim.
+3. **Triple manual locks & Codex metadata boundary**: `Review`, `Capture`, and `Evolve` must preserve `disable-model-invocation: true`, `agents/openai.yaml` (`allow_implicit_invocation: false`), and `MANUAL-ONLY.` prefix verbatim; `waa-engineering` carries Codex `agents/openai.yaml` **without** `allow_implicit_invocation: false` so the core engineering skill stays auto-invocable.
 4. **Zero scripts, hooks, CDNs, or background loops**: pure instruction architecture only.
 5. **User-chosen review mode & anti-impersonation**: never re-introduce mandatory clean-session hard blocks, and never impersonate an uninvolved independent reviewer or disguise same-session review as `新会话独立验收`.
