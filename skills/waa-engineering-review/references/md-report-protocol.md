@@ -13,35 +13,32 @@ Load ONLY when the user designates a `.md` path (single-round or ongoing-bound) 
 
 ## 2. Normalized Path Overlap, Vault Refusal & Hygiene
 
-- **`.md` only & canonical normalization**: Accept plain `.md` only (zero HTML/CDN). Expand leading `~`, collapse lexical `./` and `../` segments, and resolve symlinks on existing path prefixes where safe **BEFORE** confirming zero overlap with:
-  - audited business source, tests, configs, or target files under review;
-  - `GLOSSARY.md`, `GLOSSARY-MAP.md`, `docs/adr/`, `src/<context>/docs/adr/`;
-  - `~/.config/waa-engineering/` or private vaults (`01-待复盘/`, `02-已归结/`, `03-演进记录/`, `F-*`/`E-*` — **NEVER** read `~/.config/waa-engineering/loop_root`).
+- **`.md` only & 2-phase path safety**: Accept plain `.md` only (zero HTML/CDN). Validate EVERY read/write/bind target in two strict phases BEFORE reading, writing, or binding:
+  1. **Phase 1 (Lexical normalization & zero-stat refusal)**: Purely in memory (zero `stat`/`lstat`/`realpath`/`ls`/`read` calls), expand leading `~` and collapse lexical `./` and `../` segments. Immediately refuse if the normalized lexical path overlaps `~/.config/waa-engineering/` (including `loop_root`), private vault patterns (`01-待复盘/`, `02-已归结/`, `03-演进记录/`, `F-*`/`E-*`), audited business source/tests/configs/targets under review, or domain docs (`GLOSSARY.md`, `GLOSSARY-MAP.md`, `docs/adr/`, `src/<context>/docs/adr/`).
+  2. **Phase 2 (Non-vault `realpath` without `mkdir` & overlap re-check)**: ONLY after Phase 1 clears, resolve `realpath` on the longest existing non-vault path prefix (NEVER calling `mkdir` or creating parent directories, and NEVER probing refused config/vault paths), re-join any non-existent trailing suffix lexically, and re-check zero overlap against all forbidden sets above.
 - **Refusal**: Leave invalid/overlapping targets untouched, do not bind, ask for a separate `.md` path, and output in chat.
-- **Out-of-repo & hygiene**: Prefer out-of-repo `.md` paths. If explicitly in-repo (passing overlap & hygiene), exclude **ONLY that exact single `.md` path** from canonical diff/fingerprint while keeping all business files, tests, configs, glossaries, and ADRs untouched. Zero secrets; in public tracked repos, condense verbatim user quotes into neutral acceptance requirements.
+- **Out-of-repo & hygiene**: Prefer out-of-repo `.md` paths. If explicitly in-repo (passing 2-phase overlap & hygiene), exclude **ONLY that exact single repo-relative `.md` path** (`<md_rel>`) from the canonical diff/fingerprint while keeping all business files, tests, configs, glossaries, and ADRs untouched. Zero secrets; for **any file (tracked or untracked) inside a public repo**, condense verbatim user quotes into neutral acceptance requirements.
 
 ## 3. Two-Phase Anti-Anchoring Read Order & Append Format
 
-Applies to Mode A & Mode B for any existing/shared `.md`:
+Applies to Mode A & Mode B for **any** existing/shared `.md`:
 
-1. **Phase 1 (Before Step 1/Step 2)**: Scan headings only (`rg -n '^## '` or line-index read) to map ranges. Read **ONLY** verbatim user requirements (if present) and prior `独立验收报告` / `全仓/模块独立体检报告` ranges during Step 1 to lock expectations & track open items.
-2. **Phase 2 (After Step 1 & Step 2)**: Defer reading `交付与整改记录` ranges until **AFTER** Step 1 expectation locking and Step 2 live end-state observation; treat strictly as **unverified developer claims** (never firsthand intent or proof; prior history never replaces fresh checks).
-3. **Create-if-absent, read-before-append & monotonic `<N>`**: Create under `第 1 轮` if absent. On `"追加"` or existing files without valid overwrite (§1 bilateral refusal applies), derive monotonic `<N>` = max existing matching audit heading (`独立验收报告` or `全仓/模块独立体检报告`) round + 1, or `1` if none exist yet, and **append at EOF**, preserving **100%** of prior content without altering/truncating earlier sections. Never write concurrently with an implementer.
+1. **Phase 1 (Mode A: before Step 1 & Step 2; Mode B: before `cold-health-audit.md` §1 scope lock & §2 live inspection)**: Perform a **fence-aware** top-level `^## ` heading scan (ignoring any `^## ` lines inside ` ``` ` or `~~~` fenced code blocks) to map section ranges. Read **ONLY** verbatim user requirements (if present) and prior matching audit report ranges (`独立验收报告` for Mode A / `全仓/模块独立体检报告` for Mode B) to lock expectations/scope and track open items.
+2. **Phase 2 (Mode A: after Step 1 expectation locking & Step 2 live end-state observation; Mode B: after `cold-health-audit.md` §1 scope lock & §2 live inspection)**: Defer reading `交付与整改记录` ranges until after live inspection completes; treat strictly as **unverified developer claims** (never firsthand intent or proof; prior history never replaces fresh checks).
+3. **Create-if-absent, read-before-append & monotonic `<N>`**: Derive monotonic `<N> = max(current_session_round_for_exam, max_existing_matching_audit_heading_round + 1)`, where `max_existing_matching_audit_heading_round` is scanned fence-aware over top-level matching audit headings (`0` if file is absent or has none) — this also preserves monotonic `<N>` on an authorized one-time overwrite when `current_session_round_for_exam > 1`. Create under `第 <N> 轮` if absent; on `"追加"` or existing files without valid overwrite (§1 bilateral refusal applies), **append at EOF**, preserving **100%** of prior content without altering/truncating earlier sections. Never write concurrently with an implementer.
    - Mode A: `## 独立验收报告 · 第 <N> 轮 · <YYYY-MM-DD>（<复核模式>）`
-   - Mode B: `## 全仓/模块独立体检报告 · 第 <N> 轮 · <YYYY-MM-DD>（全仓/模块独立体检模式）`
+   - Mode B: `## 全仓/模块独立体检报告 · 第 <N> 轮 · <YYYY-MM-DD>（<复核模式>）` (i.e., `全仓/模块独立体检模式` or `全仓/模块独立体检模式 · 静态复核`)
 
-## 4. Canonical Content Version Fingerprint Recipe
+## 4. Canonical Content Version Fingerprint
 
-Canonical recipe lives in [SKILL.md](../SKILL.md) §5 and matches `delivery-handoff.md` identically (never use branch name, timestamp, or `HEAD` SHA alone when dirty):
-
-- **Git**: `<HEAD-short-sha>+<sha256[:12]>` (`unborn` if no commit) + state (`clean` vs `dirty: staged/unstaged/untracked/deleted`), hashing: (1) sorted `git status --porcelain=v1 -z` excluding `.DS_Store` & ONLY any single authorized in-repo `.md` report; (2) staged (`git diff --cached`) + unstaged (`git diff`) diffs excluding that `.md`; (3) sorted `<relpath>:<sha256>` of untracked non-ignored files excluding `.DS_Store` & that `.md`. Name any excluded `.md`.
-- **Non-Git**: `nogit+<sha256[:12]>` over sorted `<relpath>:<sha256>` of in-scope non-ignored files (excluding `.DS_Store`, `.git/`, build/cache dirs such as `node_modules/`, `dist/`, `build/`, `__pycache__/`, & ONLY any single excluded `.md`).
+- **Single source of truth**: Compute the fresh canonical content version fingerprint strictly per [SKILL.md](../SKILL.md) §5 (whose frozen Git and Non-Git wire spec is byte-for-byte identical to `waa-engineering/references/delivery-handoff.md` §1); never substitute branch name, timestamp, or dirty `HEAD` alone.
+- **Authorized `.md` exclusion**: Exclude ONLY the single explicitly authorized in-repo/in-workspace non-business `.md` report `<md_rel>` (and `.DS_Store`) per [SKILL.md](../SKILL.md) §5, and disclose `<md_rel>` whenever excluded.
 
 ## 5. Mandatory Read-Back & Concise Chinese Chat Receipt
 
-- **Read-back**: Immediately read back the written/appended section from disk to confirm persistence, completeness, and 100% preserved prior content. On failure (incl. sandbox block), never claim persistence — disclose exact failure and output the 4-section report in chat.
+- **Read-back**: Before claiming `100% preserved prior content` on append, **MUST** perform a **full-file read-back** from disk (or verify post-write prefix byte-length + SHA-256 against the pre-write file verbatim AND read back the full appended section). On create/overwrite, perform full-file read-back to confirm persistence and completeness. On any failure (incl. sandbox block or hash/content mismatch), never claim persistence — disclose exact failure and output the 4-section report in chat.
 - **4-bullet Chinese chat receipt** (skip re-pasting full report after read-back passes):
-  1. 裁决（Mode A：`可放行` / `可放行（有限复核）` / `阻断放行`；Mode B：`健康` / `建议优先整修`）、轮次、复核模式与本轮指纹；
-  2. 计数（Mode A：声明 `已证实/与事实不符/尚未证实` 与问题 `当前失效/阻塞 / 后续维护隐患 / 纯偏好`；Mode B：隐患分级计数 + 一句话头号推荐）；
+  1. 裁决（Mode A：`可放行` / `可放行（有限复核）` / `阻断放行`；Mode B：`健康` / `建议优先整修`，`静态复核` 时不得给无限定 `健康`）、轮次、复核模式与本轮指纹；
+  2. 计数（Mode A：声明 `已证实`、`与事实不符`、`尚未证实` 与问题 `当前失效/阻塞`、`后续维护隐患`、`纯偏好`；Mode B：隐患分级计数 + 一句话头号推荐）；
   3. `.md` 路径、授权状态（`当轮单次` / `本考题持续绑定，可随时切换或取消`）、写入方式（`新建写入` / `追加写入` / `当轮显式覆盖（后续仍默认追加）`）、章节标题及回读确认；
-  4. 未核边界与资源收尾（外部沙箱/自启服务回收、原有预览存活、目标指纹/Git 未变，仓内唯一 `.md` 仅排除该路径；Mode A 仅在 `阻断放行` 或抓出已证实失实声明/关联回归时最多附 1 句 `waa-engineering-capture` 提示，Mode A 顺畅通过与 Mode B 首轮静默省略）。
+  4. 未核边界与资源收尾（自建 `/tmp` 临时目录清理、自启服务/端口关闭、既有预览存活、目标指纹与 Git 未变，仓内唯一 `.md` 仅排除该路径；Mode A 仅在 `阻断放行` 或抓出已证实失实声明/关联回归时最多附 1 句 `waa-engineering-capture` 提示，Mode A 顺畅通过与 Mode B 全部轮次均静默省略）。

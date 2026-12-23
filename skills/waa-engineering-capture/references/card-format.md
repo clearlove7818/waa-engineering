@@ -8,7 +8,7 @@ Load this reference when drafting or persisting an experience card in `waa-engin
 - **Filename**: `F-YYYYMMDD-<shortid>-<topic>.md`
   - `YYYYMMDD`: current date matching `日期: "YYYY-MM-DD"`.
   - `<shortid>`: 4–6 unique lowercase alphanumeric characters (`[a-z0-9]{4,6}`).
-  - `<topic>`: short anonymous slug (no client names, personal paths, usernames, or real business data).
+  - `<topic>`: safe single-segment anonymous slug — zero `/`, `\`, or `..` (no path traversal, client names, personal paths, usernames, or real business data).
   - `编号`: first three segments only (`F-YYYYMMDD-<shortid>`, omitting `-<topic>.md`).
 - **Immutability**: leave existing files untouched; corrections or follow-ups create a new `F-*` referencing earlier `F-*`/`E-*` IDs in `对象` or `经过`.
 
@@ -76,7 +76,7 @@ Keep the verbatim `经验卡/1` schema (7 YAML keys + 7 body bullet labels) **10
 ## Content-Based Version Fingerprint, Field Hygiene & Boundaries
 
 - **Version fingerprint (`对象`)**: record a verifiable canonical content-based fingerprint when observed in the session (never branch names, timestamps, or dirty `HEAD` alone; never scan unrelated repos):
-  - Inside Git: `<HEAD-short-sha>+<sha256[:12]>` (or `unborn+<sha256[:12]>` when `HEAD` is unborn) over sorted working-tree status/diffs/untracked hashes, tagging `clean` vs `dirty: staged/unstaged/untracked/deleted` (or `HEAD` short SHA + 8–12 hex char SHA-256 of key touched repo-relative files when only partial context was observed).
+  - Inside Git: `(<HEAD-short-sha>|unborn)+<sha256[:12]>` (using `git rev-parse --short=7 HEAD`, or `unborn` when `HEAD` is unborn) over sorted working-tree status/diffs/untracked hashes, tagging `clean` vs `dirty: <comma-joined active subset in fixed order staged,unstaged,untracked,deleted>` (or `HEAD` `--short=7` SHA + 8–12 hex char SHA-256 of key touched repo-relative files when only partial context was observed).
   - Outside Git: `nogit+<sha256[:12]>` over sorted in-scope files (or 8–12 hex char SHA-256 of key target file(s)).
   - If unobtainable from observed context, write `未知` without discarding the lesson.
 - **Field hygiene**:
