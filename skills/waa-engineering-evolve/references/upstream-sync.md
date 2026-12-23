@@ -2,7 +2,7 @@
 
 Load ONLY for **Route B (Upstream Skill Sync)** when the user's current message explicitly invokes `waa-engineering-evolve` and mentions an upstream skill or repository update (e.g., `"/waa-engineering-evolve 上游 improve-codebase-architecture 有更新"`, `"核对上游 ub-mode"`).
 
-**Zero private-vault prerequisite**: Route B does **NOT** require `~/.config/waa-engineering/loop_root` or pending cards in `01-待复盘/`. Across all six absent/abnormal states of `~/.config/waa-engineering/loop_root` or the vault (`unbound`, `empty`, `malformed`, `broken-target`, `unreadable`, `sandbox-blocked`), **silently skip** optional local vault deduplication and proceed smoothly—**NEVER** emit `无法读取` or `空库` errors and **NEVER** prompt the user for `~/.config` directory access in Route B (optionally cross-check `01-待复盘/` for overlapping gaps ONLY when already validly bound and readable under current permissions). Never modify live skills, repository docs, installed copies, or vault records before explicit user approval at State 3.
+**Zero private-vault prerequisite**: Route B does **NOT** require `~/.config/waa-engineering/loop_root` or pending cards in `01-待复盘/` (never run `vault-*` commands in Route B when unbound/abnormal). Across all six absent/abnormal states of `~/.config/waa-engineering/loop_root` or the vault (`unbound`, `empty`, `malformed`, `broken-target`, `unreadable`, `sandbox-blocked`), **silently skip** optional local vault deduplication and proceed smoothly—**NEVER** emit `无法读取` or `空库` errors and **NEVER** prompt the user for `~/.config` directory access in Route B (optionally cross-check `01-待复盘/` for overlapping gaps ONLY when already validly bound and readable under current permissions). Never modify live skills, repository docs, installed copies, or vault records before explicit user approval at State 3.
 
 ## 1. Five-State Closed-Loop Protocol (`State 0 -> State 4`)
 
@@ -28,12 +28,12 @@ Load ONLY for **Route B (Upstream Skill Sync)** when the user's current message 
 
 ### State 2 — Essence vs. Slop Extraction (4-Question Value Rubric)
 
-Evaluate every substantive upstream delta against all four questions—guided by the principle **"rules guard the non-negotiable floor and guide the model's upper bound; never shackle model capability with brittle boilerplate or unnecessary scripts"**:
+Evaluate every substantive upstream delta against all four questions—guided by the principle **"rules guard the non-negotiable floor and guide the model's upper bound; never shackle model capability with brittle boilerplate, client hooks, or third-party scripts"**:
 
 | Step | Core Question | Pass Bar & Anti-Bias Guard |
 |---|---|---|
-| **Q1 剥壳看内核** | Strip away upstream packaging/slop (auto-subagents, external CDNs, hardcoded cross-skill calls, unasked repo writes, scripts/hooks): does the underlying methodology solve a **real, recurring engineering failure mode**? | Never reject genuine methodology merely because upstream implementation is messy or because our last release was recent (anti-conservative-miss). |
-| **Q2 载体选最轻** | What is the lightest vehicle that preserves full value? Prefer `delete redundancy (subject to SKILL.md §4 violation-rejected + valid-case proof before deleting any claim) / improve routing > 1 concise guiding rule > on-demand reference module > new file`. | Never codify a permanent template file for formats modern models generate cleanly on demand; keep rules lean so they guide upper-bound judgment instead of micromanaging (anti-bloat). |
+| **Q1 剥壳看内核** | Strip away upstream packaging/slop (auto-subagents, external CDNs, hardcoded cross-skill calls, unasked repo writes, upstream CLIs, client lifecycle hooks, third-party deps, background loops): does the underlying methodology solve a **real, recurring engineering failure mode**? | Never reject genuine methodology merely because upstream implementation is messy or because our last release was recent (anti-conservative-miss). |
+| **Q2 载体选最轻** | What is the lightest vehicle that preserves full value? Prefer `delete redundancy (subject to SKILL.md §4 violation-rejected + valid-case proof before deleting any claim) / improve routing > 1 concise guiding rule > on-demand reference module > new file` (reserve deterministic stdlib logic in `scripts/waa_guard.py` strictly for mechanical invariants like hashes, locks, and atomic I/O—never subjective judgment). | Never codify a permanent template file for formats modern models generate cleanly on demand; keep rules lean so they guide upper-bound judgment instead of micromanaging (anti-bloat). |
 | **Q3 正反例与冲突** | Does the adapted rule stay zero-regression on daily fast paths (`最小止血`, static typo guard, solo `N = 0`, Mode A vs Mode B isolation, autonomous internal technical decisions)? | Reject or add an explicit boundary guardrail whenever an upstream rule creates false friction or conflicts with existing contracts. |
 | **Q4 红线与合规** | Does it preserve all suite invariants (§2.3 reefs), keep frontmatter lean, and satisfy upstream license/attribution requirements? | Any redline breach or missing license/SHA check must be resolved or gated before editing. |
 
@@ -48,12 +48,12 @@ Present a concise, plain-Chinese decision brief for a non-developer owner:
 1. **上游更新摘要与溯源状态**：上游名称、基线 SHA vs 本次版本（或标明本地快照未在线核验）、协议状态与实质变化概览；
 2. **逐项精华/糟粕拆解与 7 列裁决表**；
 3. **唯一推荐适配蓝图**（绝不甩模糊 A/B/C 菜单让用户猜）：给出 1 套主推方案，写清精确目标文件、预计字节与常驻影响、零回退护栏，以及主推方案最可能错在哪里的**最强反驳点**；
-4. **待拍板清单**：① 是否按主推方案落地（或单条覆写）；② 若缺远端 SHA/协议，是否放行 1 次只读在线核验；③ 是否授权进入 State 4 执行、验证与台账同步。
+4. **待拍板清单与预填下一步**：① 是否按主推方案落地（或单条覆写）；② 若缺远端 SHA/协议，是否放行 1 次只读在线核验；③ 是否授权进入 State 4 执行、验证与台账同步。末尾附 1–2 行带真实上游/目标名的预填纯中文回复（本会话未压缩可直接回复，如 `按主推方案执行 <上游名> 适配与台账同步` 或 `同意，先只做在线 SHA 与协议核验`；严格宿主/跨回合可加 `/waa-engineering-evolve` / `$waa-engineering-evolve` 前缀）。
 
 **HARD STOP**: end the turn with **ZERO writes** to skills, repository docs, installed copies, or the private vault. Proposing a plan never grants write authorization.
 
 ### State 4 — Authorized Execution, Verification & Bookkeeping Sync
-Proceed ONLY after explicit user approval in a subsequent turn:
+Proceed ONLY after explicit user approval in a subsequent turn (in the same **uncompacted** session paused at State 3, a direct plain-Chinese approval like `"按主推方案执行"` or `"同意，执行吧"` executes that exact bounded proposal without re-typing `/waa-engineering-evolve`; after `/compact`, re-confirm explicit current-turn authorization before writing per [SKILL.md §1](../SKILL.md)):
 1. If remote SHA/license verification was pending, run the authorized read-only check first (never fabricate).
 2. Recheck approved source SHA, license, local owner text and scope. If they drifted, return to State 3 with the changed evidence before writing. Execute only the approved adaptation (or author an isolated candidate per [candidate-replay.md](candidate-replay.md) when requested).
 3. Run proportionate isolated verification / replay (per [candidate-replay.md](candidate-replay.md), honoring user-chosen same-session vs clean-session review mode and never impersonating an uninvolved reviewer).
@@ -104,12 +104,12 @@ One §2.1 row covers all indexed components of that repo until split. After a sp
 | `mattpocock/skills` · `HTML-REPORT.md` 离线/外网 CDN 架构 HTML 报告 | `坚决舍弃` | External Tailwind/Mermaid CDNs break offline; unsolicited HTML report generation violates `Review`'s zero-persistent-write default and plain-Markdown-only report boundary (ephemeral external `/tmp` sandboxes are for self-cleaned verification only, and the sole persistent file write is an authorized plain `.md` report — single-round or explicitly ongoing-bound); multi-candidate comparison dimensions already folded cleanly into Mode B Markdown table (`cold-health-audit.md`) | Only if the user later explicitly requests a recurring browser-side visual card dashboard |
 | `mattpocock/skills` · 自动派发探索及 `3+` 并行 `design-it-twice` 子代理 | `坚决舍弃` | Violates `NO_SUBAGENT_USE` and `N/K` (especially `K = 1`) concurrency safety floors | Permanent unless global user delegation floor changes |
 | `mattpocock/skills` · 硬编码跨技能串调（`codebase-design`/`grilling`/`domain-modeling`）、行内自动改写 `GLOSSARY.md`/`docs/adr/` 与强制英文术语禁用表 | `坚决舍弃` | Breaks 4-skill standalone installability, `Review` strict business-target read-only boundary, and non-developer Chinese readability | Permanent |
-| `unclebob/ub-mode` & `DietrichGebert/ponytail` · Upstream CLIs, scripts, hooks, background loops | `坚决舍弃` | Violates pure-instruction zero-bundled-scripts/hooks/loops architecture | Permanent |
+| `unclebob/ub-mode` & `DietrichGebert/ponytail` · Upstream CLIs, scripts, hooks, background loops | `坚决舍弃` | Violates Reef #4 (upstream CLIs, client lifecycle hooks, third-party deps, and background loops remain permanently rejected; only the single byte-identical stdlib `scripts/waa_guard.py` deterministic guard is permitted in `skills/`) | Permanent |
 
 ### 2.3 Suite-Specific Architectural Reefs (`本仓不可碰暗礁`)
 
 1. **Four-skill standalone installability & exact discovery**: each `skills/waa-engineering*/` folder must work standalone with zero sibling-skill dependencies; `skills/` must contain **exact 4 `SKILL.md`** files (1 auto-invocable core skill `waa-engineering` + 3 manual-only skills; `assets/loop-template/` must stay zero-`SKILL.md`).
 2. **Zero private-vault contamination**: `waa-engineering` and `waa-engineering-review` must maintain strictly `0` reads/writes to `~/.config/waa-engineering/` or any private vault.
 3. **Triple manual locks & Codex metadata boundary**: `Review`, `Capture`, and `Evolve` must preserve `disable-model-invocation: true`, `agents/openai.yaml` (`allow_implicit_invocation: false`), and `MANUAL-ONLY.` prefix verbatim; `waa-engineering` carries Codex `agents/openai.yaml` **without** `allow_implicit_invocation: false` so the core engineering skill stays auto-invocable.
-4. **Zero bundled scripts, hooks, CDNs, or background loops in `skills/` payloads**: distributed skills stay 100% pure-instruction (optional read-only repo contract verifiers live strictly outside `skills/`).
+4. **Zero client hooks, third-party dependencies, external CDNs, compiled binaries, or background loops in `skills/` payloads**: distributed skills consist strictly of standalone Markdown/YAML instructions paired solely with the single byte-identical, zero-dependency Python 3 stdlib deterministic guard `scripts/waa_guard.py` (`sys.dont_write_bytecode = True`, on-demand CLI invocation only, physical caller-skill vault role lock, graceful fallback when shell/Python is unavailable); upstream CLIs, client lifecycle hooks, external CDNs, and background loops remain permanently rejected.
 5. **User-chosen review mode & anti-impersonation**: never re-introduce mandatory clean-session hard blocks, and never impersonate an uninvolved independent reviewer or disguise same-session review as `新会话独立验收`.

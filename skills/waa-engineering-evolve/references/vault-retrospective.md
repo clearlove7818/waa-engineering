@@ -4,6 +4,7 @@ Load as the active workflow ONLY for **Route A (Private Vault Retrospective)** w
 
 ## 1. Physical Folder Triage, Open `E-*` Supersession & Interrupted-Archiving Check
 
+- **Preferred deterministic triage guard (`scripts/waa_guard.py`)**: when Python 3 and shell execution are available, run `python3 <this_skill_dir>/scripts/waa_guard.py vault-status` (read-only, zero writes; enforces physical caller-skill lock, canonical `loop_root` containment, 3-point `E-*` check, `结案`/`暂缓`/`上次归结中断待恢复`, and `空库` vs `无待办（含 N 条暂缓观察项）`), then read only the surfaced pending `F-*` / relevant `E-*` files needed for analysis. **Graceful inline fallback**: when Python 3 or shell execution is unavailable, perform the exact manual triage below with identical invariants.
 - **Physical queue & readability first (ZERO YAML queue deduction)**:
   - Scan `03-演进记录/E-*.md` frontmatter first to surface open (`状态: 待复核` / `待真实验证`) and watch (`状态: 暂缓`) records AND collect every 3-segment `F-*` `编号` listed in `归结卡片`.
   - Pending cards are strictly the `F-*` files physically present in `<loop_root>/01-待复盘/`. Before analysis, verify each pending `01-待复盘/F-*` file is readable and non-truncated (valid `经验卡/1` frontmatter + body); if any `F-*` file is unreadable, 0-byte, or truncated/corrupt, preserve it untouched and report the corrupt-card blocker explicitly rather than guessing missing fields. Skip `02-已归结/` during routine retrospectives unless tracing a specific ID or running read-only archiving pre-checks. Read non-citing historical bodies on demand only when relevant to the current judgment or user focus.
@@ -34,4 +35,4 @@ When evidence is weak, conflicting, single-anecdote, or already covered, output 
 
 ## 4. Output Blueprint
 
-Format the retrospective report using the 4-section Route A/C/D/E Chinese Output Blueprint in [SKILL.md §7](../SKILL.md).
+Format the retrospective report using the 4-section Route A/C/D/E Chinese Output Blueprint in [SKILL.md §7](../SKILL.md), ending non-terminal recommendations with 1–2 pre-filled plain-Chinese next-step replies carrying real `F-*`/`E-*` IDs (or **无待办即止** when terminal; in the current uncompacted session, a direct plain-Chinese follow-up executes the bounded next step without re-typing `/waa-engineering-evolve`).

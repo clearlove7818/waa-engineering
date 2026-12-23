@@ -2,7 +2,7 @@
 
 Load ONLY when explicitly auditing a repo, package, or module with **no** specific recent delivery claim to sign off (e.g., `"没有特定改动，帮我给整个项目/目录做全面体检和重构瘦身评估"`), or continuing that active Mode B audit in-session per [SKILL.md](../SKILL.md) §1.
 
-**Inherited boundaries**: Strictly inherits [SKILL.md](../SKILL.md) §1 (manual activation, re-review, full-file grounding, three-layer read-only + `/tmp` sandbox, zero vault access), §3 Steps 2–4, §4 (concrete-case discipline, `静态复核` & global numbering), §5 (teardown & delegation), and §6 (chat-only default, zero HTML/CDN). Whenever any `.md` path is read, written, or bound, you **MUST read [md-report-protocol.md](md-report-protocol.md)** first.
+**Inherited boundaries**: Strictly inherits [SKILL.md](../SKILL.md) §1 (manual activation, re-review, full-file grounding, three-layer read-only + `/tmp` sandbox via `waa_guard.py sandbox-init`/`sandbox-clean`, zero vault access), §3 Steps 2–4, §4 (concrete-case discipline, `静态复核` & global numbering), §5 (fingerprint via `waa_guard.py fingerprint`, teardown & delegation), and §6 (chat-only default, zero HTML/CDN). Whenever any `.md` path is read, written, or bound, you **MUST read [md-report-protocol.md](md-report-protocol.md)** first (running `report-check-path` and `report-read --phase 1 --mode B` before §1–§2).
 
 ## 1. Scope, YAGNI Hotspots & Silent Domain-Doc Check
 
@@ -33,5 +33,6 @@ Inspect core flows end-to-end across six axes (applying [SKILL.md](../SKILL.md) 
      `| 候选名称 | 推荐强度（强推荐 / 值得评估 / 探索备选） | 依赖类别 | 具体可测收益 | 改动半径 | ADR 冲突警示 |`
      收益须落到可核验变化（入口数缩减、删掉 N 层透传、Bug 局部性收敛、公共接口可测面），**禁止**“代码更整洁 / 更好维护”类空话；表后单列 1 段 **头号推荐** 综合上面最紧急的隐患与最高收益重构，说明先改哪项及因果理由。
 4. **未覆盖范围与资源收尾**：列明未读/未测模块（含沙箱限制/`静态复核`）与四项平实中文收尾确认（自建 `/tmp` 临时目录清理、自启服务/端口关闭、既有预览存活、目标指纹与 Git 未变；未建/未启写无；仓内经授权写入唯一 `.md` 时仅排除该路径）；**所有 Mode B 冷体检报告（无论首轮或后续复核轮次）均对 `waa-engineering-capture`、收件箱、经验捕获及主动改仓/入库提示保持静默**（涉及 `.md` 输出时按 [md-report-protocol.md](md-report-protocol.md) 回读并回传精简回执）。
+- *预填下一步命令（1 行可复制平实中文；仅在裁决为 `建议优先整修` 时附加，`健康` 且无待办时省略）*：给 1 行预填真实目标/报告路径与头号推荐的 `/waa-engineering` 整修命令（例如：`/waa-engineering 按 <项目目录或报告路径> 的头号推荐先处理：<头号推荐简述>`）；绝不附加任何经验捕获、收件箱或自动改仓提示。
 
 *后续讨论口头提醒（绝不自动改仓）*：仅在体检后**后续讨论**中，用户以**长期架构理由**否决候选（跳过“现在没空/先不动”等临时理由）时，可口头附 1 句纯中文「若希望后续体检不再重复提出，可在体检外另行写入 `docs/adr/`（本审查技能不修改被审业务代码、配置或 `docs/adr/`）」；体检中严禁修改被审业务文件、配置、`GLOSSARY.md`/`GLOSSARY-MAP.md` 或 `docs/adr/`/`src/<context>/docs/adr/`。

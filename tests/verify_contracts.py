@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""Standalone, zero-third-party-dependency, zero-disk-write contract & fingerprint verifier.
+"""Standalone, zero-third-party-dependency contract, behavioral & fingerprint verifier.
 
-Lives outside skills/ so distributed skills remain 100% pure-instruction payloads.
+Lives outside skills/ while validating all 33 repo files (27 under skills/, including the
+4 byte-identical stdlib scripts/waa_guard.py guards).
+
+Suites 1–10 run 100% in memory (zero disk writes). Suite 11 tests waa_guard.py behavior
+in an ephemeral self-cleaning /tmp directory and verifies zero repo writes & zero /tmp leftovers.
 
 Usage:
     PYTHONDONTWRITEBYTECODE=1 python3 tests/verify_contracts.py
@@ -14,14 +18,23 @@ import sys
 sys.dont_write_bytecode = True
 
 import argparse
+import ast
+import builtins
+import contextlib
 import hashlib
+import importlib.util
+import io
+import json
 import os
 import posixpath
 import re
+import stat
 import subprocess
+import tempfile
+import time
 import urllib.parse
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 try:
     import yaml as _pyyaml  # type: ignore
@@ -44,14 +57,19 @@ MANUAL_SKILLS: Tuple[str, ...] = (
 )
 
 EXPECTED_SKILL_FILE_COUNTS: Dict[str, int] = {
-    "waa-engineering": 6,
-    "waa-engineering-review": 4,
-    "waa-engineering-capture": 3,
-    "waa-engineering-evolve": 10,
+    "waa-engineering": 7,
+    "waa-engineering-review": 5,
+    "waa-engineering-capture": 4,
+    "waa-engineering-evolve": 11,
 }
 
-EXPECTED_TOTAL_REPO_FILES = 29
-EXPECTED_TOTAL_SKILL_FILES = 23
+ALLOWED_SKILL_SCRIPTS: frozenset = frozenset(
+    f"skills/{skill}/scripts/waa_guard.py" for skill in SKILLS_ORDER
+)
+
+EXPECTED_TOTAL_REPO_FILES = 33
+EXPECTED_TOTAL_SKILL_FILES = 27
+EXPECTED_NEGATIVE_CONTROL_COUNT = 26
 MAX_SKILL_BODY_BYTES = 18_000
 CLEAN_EMPTY_SHA256_12 = "e3b0c44298fc"
 
@@ -111,7 +129,10 @@ THIRD_PARTY_SKILL_MANAGERS: Tuple[str, ...] = (
     "clawhub",
     "smithery",
     "npx skills",
+    "cc-switch",
 )
+
+STANDALONE_CCS_RE = re.compile(r"(?<![A-Za-z0-9_-])ccs(?![A-Za-z0-9_-])", re.IGNORECASE)
 
 IGNORED_WALK_DIRS: frozenset = frozenset({".git", "__pycache__"})
 IGNORED_FILENAMES: frozenset = frozenset({".DS_Store"})
@@ -216,7 +237,6 @@ def parse_simple_yaml(text: str) -> Dict[str, Any]:
             continue
 
         if rest_stripped == "":
-            # Nested mapping block
             i += 1
             nested: Dict[str, Any] = {}
             child_indent: Optional[int] = None
@@ -424,11 +444,7 @@ def hash_nogit_entries(
     entries: Sequence[Tuple[str, str, Any]],
     md_rel: Optional[str] = None,
 ) -> str:
-    """Compute frozen `nogit+<sha256[:12]>` purely in memory from (relpath, kind, payload) tuples.
-
-    kind == "file" -> payload is raw bytes.
-    kind == "symlink" -> payload is str readlink target (safe for broken symlinks).
-    """
+    """Compute frozen `nogit+<sha256[:12]>` purely in memory from (relpath, kind, payload) tuples."""
     md_rel_norm = normalize_md_rel(md_rel)
     records: List[Tuple[bytes, bytes]] = []
 
@@ -474,7 +490,6 @@ def collect_nogit_entries(root: Path) -> List[Tuple[str, str, Any]]:
         for dname in dirnames:
             full_d = Path(dirpath) / dname
             if os.path.islink(full_d):
-                # Treat symlinked directories as symlinks without descending.
                 rel_s = (rel_dir / dname).as_posix() if rel_dir != Path(".") else dname
                 entries.append((rel_s, "symlink", os.readlink(full_d)))
             elif dname not in NOGIT_EXCLUDED_DIRS:
@@ -644,8 +659,7 @@ def github_heading_slug(heading: str) -> str:
     for ch in text:
         if ch.isalnum() or ch in ("-", "_", " "):
             chars.append(ch)
-    slug = "".join(chars).replace(" ", "-")
-    return slug
+    return "".join(chars).replace(" ", "-")
 
 
 def collect_markdown_anchors(text: str) -> Set[str]:
@@ -741,8 +755,67 @@ def measure_skill_metrics(raw_map: Dict[str, bytes]) -> Dict[str, Dict[str, Any]
     return metrics
 
 
+def audit_waa_guard_ast(guard_source: str, label: str = "scripts/waa_guard.py") -> List[str]:
+    """AST-audit waa_guard.py: enforce sys.dont_write_bytecode = True and 100% stdlib imports."""
+    errors: List[str] = []
+    try:
+        tree = ast.parse(guard_source, filename=label)
+    except SyntaxError as exc:
+        return [f"{label}: syntax error: {exc}"]
+
+    has_dont_write_bytecode = False
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if (
+                    isinstance(target, ast.Attribute)
+                    and isinstance(target.value, ast.Name)
+                    and target.value.id == "sys"
+                    and target.attr == "dont_write_bytecode"
+                    and isinstance(node.value, ast.Constant)
+                    and node.value.value is True
+                ):
+                    has_dont_write_bytecode = True
+
+    if not has_dont_write_bytecode:
+        errors.append(f"{label}: missing top-level `sys.dont_write_bytecode = True`")
+
+    stdlib_names = set(sys.stdlib_module_names)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                top = alias.name.split(".", 1)[0]
+                if top not in stdlib_names:
+                    errors.append(f"{label}: non-stdlib import {alias.name!r} forbidden")
+        elif isinstance(node, ast.ImportFrom):
+            if node.level > 0:
+                errors.append(f"{label}: relative import level={node.level} forbidden")
+                continue
+            if node.module:
+                top = node.module.split(".", 1)[0]
+                if top not in stdlib_names:
+                    errors.append(f"{label}: non-stdlib from-import {node.module!r} forbidden")
+
+    return errors
+
+
+def count_guard_subcommands_ast(guard_source: str) -> int:
+    """Count CLI subcommands registered via `*.add_parser(...)` inside `build_parser()`."""
+    tree = ast.parse(guard_source, filename="scripts/waa_guard.py")
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "build_parser":
+            return sum(
+                1
+                for sub in ast.walk(node)
+                if isinstance(sub, ast.Call)
+                and isinstance(sub.func, ast.Attribute)
+                and sub.func.attr == "add_parser"
+            )
+    return 0
+
+
 # ---------------------------------------------------------------------------
-# 10 Pure Contract Suites (accepting in-memory raw_map for zero-disk negative controls)
+# Suites 1–9: Pure In-Memory Contract Suites (accepting raw_map for negative controls)
 # ---------------------------------------------------------------------------
 
 
@@ -770,9 +843,34 @@ def suite_1_repo_inventory(raw_map: Dict[str, bytes]) -> List[str]:
             f"Expected {EXPECTED_TOTAL_SKILL_FILES} files under skills/, found {len(skill_files)}"
         )
 
-    bad_ext = [p for p in skill_files if Path(p).suffix not in {".md", ".yaml"}]
-    if bad_ext:
-        errors.append(f"Non-pure-instruction files found under skills/: {bad_ext}")
+    # Permit ONLY .md, .yaml, and the exact 4 skills/<skill>/scripts/waa_guard.py paths.
+    disallowed = [
+        p
+        for p in skill_files
+        if Path(p).suffix not in {".md", ".yaml"} and p not in ALLOWED_SKILL_SCRIPTS
+    ]
+    if disallowed:
+        errors.append(f"Unauthorized non-instruction/script files found under skills/: {disallowed}")
+
+    # Assert all 4 waa_guard.py copies exist, are 100% byte-identical, and pass AST stdlib/bytecode audit.
+    missing_guards = sorted(p for p in ALLOWED_SKILL_SCRIPTS if p not in raw_map)
+    subcmd_count = 0
+    if missing_guards:
+        errors.append(f"Missing required waa_guard.py copies: {missing_guards}")
+    else:
+        canonical_path = f"skills/{SKILLS_ORDER[0]}/scripts/waa_guard.py"
+        canonical_bytes = raw_map[canonical_path]
+        canonical_sha = hashlib.sha256(canonical_bytes).hexdigest()[:12]
+        for gp in sorted(ALLOWED_SKILL_SCRIPTS):
+            if raw_map[gp] != canonical_bytes:
+                other_sha = hashlib.sha256(raw_map[gp]).hexdigest()[:12]
+                errors.append(
+                    f"Byte drift across waa_guard.py copies: {gp} ({other_sha}) != {canonical_path} ({canonical_sha})"
+                )
+        errors.extend(audit_waa_guard_ast(canonical_bytes.decode("utf-8"), label=canonical_path))
+        subcmd_count = count_guard_subcommands_ast(canonical_bytes.decode("utf-8"))
+        if subcmd_count <= 0:
+            errors.append("Failed to detect CLI subcommands in waa_guard.py build_parser()")
 
     if len(all_files) != EXPECTED_TOTAL_REPO_FILES:
         errors.append(
@@ -780,6 +878,7 @@ def suite_1_repo_inventory(raw_map: Dict[str, bytes]) -> List[str]:
         )
 
     readme_text = raw_map.get("README.md", b"").decode("utf-8")
+    tutorial_text = raw_map.get("docs/使用教程.md", b"").decode("utf-8")
     try:
         tree_files = parse_readme_tree_files(readme_text)
         missing_from_tree = sorted(all_files - tree_files)
@@ -795,6 +894,18 @@ def suite_1_repo_inventory(raw_map: Dict[str, bytes]) -> List[str]:
         errors.append(f"README.md missing '{EXPECTED_TOTAL_REPO_FILES} 个公开文件'")
     if f"**{EXPECTED_TOTAL_SKILL_FILES} 份**" not in readme_text:
         errors.append(f"README.md missing '**{EXPECTED_TOTAL_SKILL_FILES} 份**' skills count")
+    if subcmd_count > 0:
+        if f"{subcmd_count} 项子命令" not in readme_text:
+            errors.append(f"README.md missing live guard subcommand count '{subcmd_count} 项子命令'")
+        for stale_tok in ("12 项子命令", "12 项确定性", "12 子命令", "⑩–⑫"):
+            if stale_tok in readme_text:
+                errors.append(f"README.md contains stale subcommand count/numbering token {stale_tok!r}")
+            if stale_tok in tutorial_text:
+                errors.append(f"docs/使用教程.md contains stale subcommand count/numbering token {stale_tok!r}")
+    if f"含 {EXPECTED_NEGATIVE_CONTROL_COUNT} 项负对照" not in readme_text:
+        errors.append(
+            f"README.md missing live negative-control count '含 {EXPECTED_NEGATIVE_CONTROL_COUNT} 项负对照'"
+        )
 
     for skill, expected_cnt in EXPECTED_SKILL_FILE_COUNTS.items():
         actual_cnt = sum(1 for p in skill_files if p.startswith(f"skills/{skill}/"))
@@ -935,8 +1046,6 @@ def suite_4_links_anchors_and_index(raw_map: Dict[str, bytes]) -> List[str]:
             errors.append(f"Stale '§2.6' reference found in {rel_path}")
 
         clean = strip_fenced_blocks(content)
-        # Replace inline code spans with non-empty placeholder so backticked link labels like
-        # `[`broken.md`](target.md)` stay matchable while code-wrapped `[x](y)` stays ignored.
         clean_no_code = re.sub(r"``[^`\n]+``|`[^`\n]+`", "CODE", clean)
 
         targets: List[str] = [m.group(1) for m in inline_link_re.finditer(clean_no_code)]
@@ -969,7 +1078,6 @@ def suite_4_links_anchors_and_index(raw_map: Dict[str, bytes]) -> List[str]:
                         f"anchor {decoded_anchor!r} not in {sorted(anchor_cache[resolved])})"
                     )
 
-    # Validate upstream-sync.md §2.1a Component impact index
     us_path = "skills/waa-engineering-evolve/references/upstream-sync.md"
     us_text = text_map.get(us_path, "")
     sec_21a = extract_markdown_section(us_text, "### 2.1a Component impact index")
@@ -996,10 +1104,9 @@ def suite_4_links_anchors_and_index(raw_map: Dict[str, bytes]) -> List[str]:
         if "waa-engineering/references/review-checklist.md" in local_cell:
             review_checklist_rows += 1
         for tok in path_token_re.findall(local_cell):
-            if tok == "SKILL.md":
-                resolved_skill_path = "skills/waa-engineering/SKILL.md"
-            else:
-                resolved_skill_path = f"skills/{tok}"
+            resolved_skill_path = (
+                "skills/waa-engineering/SKILL.md" if tok == "SKILL.md" else f"skills/{tok}"
+            )
             if resolved_skill_path not in raw_map:
                 errors.append(
                     f"§2.1a path does not exist on disk: {tok!r} -> {resolved_skill_path!r}"
@@ -1170,7 +1277,6 @@ def check_doc_vibe_map(path_label: str, text: str, is_trunk: bool) -> List[str]:
             f"{path_label}: line after '---' must be verbatim stop-line {VERBATIM_STOP_LINE!r}, got {actual!r}"
         )
 
-    # Strip the <!-- doc-vibe-map ... --> comment header when inspecting upper-zone prose.
     upper_raw = "\n".join(lines[:divider_idx])
     upper_prose = re.sub(r"<!--\s*doc-vibe-map.*?-->", "", upper_raw, count=1, flags=re.DOTALL)
 
@@ -1189,9 +1295,7 @@ def check_doc_vibe_map(path_label: str, text: str, is_trunk: bool) -> List[str]:
     if re.search(r"\[[^\]]+\]\([^)]+\)|\[[^\]]+\]\[[^\]]+\]", upper_prose):
         errors.append(f"{path_label}: Markdown link found in upper zone above '---'")
 
-    # Check <a id=...> tags across full file (excluding the doc-vibe-map HTML comment meta)
     body_no_meta = re.sub(r"<!--\s*doc-vibe-map.*?-->", "", clean_full, count=1, flags=re.DOTALL)
-    # Also exclude inline code spans explaining the rule itself (e.g. ``<a id="baseline"></a>``)
     body_no_code = re.sub(r"`[^`\n]+`", "", body_no_meta)
     anchor_tags = re.findall(r"<a\s+id=\"([^\"]+)\"\s*>\s*</a>|<a\s+id=", body_no_code)
     if is_trunk:
@@ -1205,13 +1309,14 @@ def check_doc_vibe_map(path_label: str, text: str, is_trunk: bool) -> List[str]:
         if anchor_tags:
             errors.append(f"{path_label}: branch doc must contain zero <a id> tags, found {anchor_tags!r}")
 
-    # Private paths & third-party skill manager names
     if "/Users/" in text or "C:\\Users\\" in text:
         errors.append(f"{path_label}: private machine path found")
     lower_text = text.lower()
     for mgr in THIRD_PARTY_SKILL_MANAGERS:
         if mgr in lower_text:
             errors.append(f"{path_label}: forbidden third-party skill manager name {mgr!r} found")
+    if STANDALONE_CCS_RE.search(text):
+        errors.append(f"{path_label}: forbidden standalone 'ccs' skill manager token found")
 
     return errors
 
@@ -1224,10 +1329,9 @@ def suite_7_doc_vibe_map_hygiene(raw_map: Dict[str, bytes]) -> List[str]:
         check_doc_vibe_map("docs/使用教程.md", text_map["docs/使用教程.md"], is_trunk=False)
     )
 
-    # Also check across ALL repo text files for leaked real private paths or 3rd-party skill managers
     real_private_path_re = re.compile(r"/Users/(?!\.\.\.)[A-Za-z0-9_.-]+")
     for rel_path, content in sorted(text_map.items()):
-        if rel_path == "tests/verify_contracts.py":
+        if rel_path == "tests/verify_contracts.py" or rel_path in ALLOWED_SKILL_SCRIPTS:
             continue
         if real_private_path_re.search(content):
             errors.append(f"{rel_path}: real private /Users/<name> path leaked")
@@ -1235,6 +1339,8 @@ def suite_7_doc_vibe_map_hygiene(raw_map: Dict[str, bytes]) -> List[str]:
         for mgr in THIRD_PARTY_SKILL_MANAGERS:
             if mgr in lower_c:
                 errors.append(f"{rel_path}: forbidden third-party skill manager name {mgr!r}")
+        if rel_path.endswith(".md") and STANDALONE_CCS_RE.search(content):
+            errors.append(f"{rel_path}: forbidden standalone 'ccs' skill manager token found")
     return errors
 
 
@@ -1278,6 +1384,7 @@ def suite_8_manual_prompt_and_tutorial_safety(raw_map: Dict[str, bytes]) -> List
     for required_tok in (
         "/waa-engineering 仅你处理，改完做反例自检：<需求>",
         "进阶派工友开工",
+        "/waa-engineering-review 验收 <项目绝对路径>",
         "/waa-engineering-capture 保存这条经验。",
         "$waa-engineering-capture 保存这条经验。",
         "<F-编号与结论>",
@@ -1290,7 +1397,6 @@ def suite_8_manual_prompt_and_tutorial_safety(raw_map: Dict[str, bytes]) -> List
         if required_tok not in tutorial:
             errors.append(f"docs/使用教程.md: missing required content {required_tok!r}")
 
-    # Default solo template must precede worker template
     solo_pos = tutorial.find("/waa-engineering 仅你处理，改完做反例自检：<需求>")
     worker_pos = tutorial.find("进阶派工友开工")
     if solo_pos != -1 and worker_pos != -1 and solo_pos > worker_pos:
@@ -1313,6 +1419,7 @@ def suite_9_cross_skill_hardened_contracts(raw_map: Dict[str, bytes]) -> List[st
     evo = text_map["skills/waa-engineering-evolve/SKILL.md"]
     retro = text_map["skills/waa-engineering-evolve/references/vault-retrospective.md"]
     replay = text_map["skills/waa-engineering-evolve/references/candidate-replay.md"]
+    upstream = text_map["skills/waa-engineering-evolve/references/upstream-sync.md"]
 
     # 1. Engineering/SKILL.md
     eng_s1 = extract_markdown_section(eng, "## 1.")
@@ -1333,7 +1440,7 @@ def suite_9_cross_skill_hardened_contracts(raw_map: Dict[str, bytes]) -> List[st
         errors.append("Review/SKILL.md §1 upfront router missing md-report-protocol.md")
 
     for rel_path, content in sorted(text_map.items()):
-        if not rel_path.startswith("skills/"):
+        if not rel_path.startswith("skills/") or not rel_path.endswith(".md"):
             continue
         if "copy/worktree" in content:
             errors.append(f"{rel_path}: forbidden 'copy/worktree' found")
@@ -1431,6 +1538,55 @@ def suite_9_cross_skill_hardened_contracts(raw_map: Dict[str, bytes]) -> List[st
     if "outputs verdict `可放行` + mode `同会话复核（用户选择，非独立验收）`" not in replay:
         errors.append("candidate-replay.md Probe #3 missing separated verdict `可放行` + mode")
 
+    # 5. Option A cross-skill mechanism invariants
+    for label, blob in (
+        ("Engineering/SKILL.md", eng),
+        ("Review/SKILL.md", rev),
+        ("Capture/SKILL.md", cap),
+        ("Evolve/SKILL.md", evo),
+    ):
+        if "waa_guard.py" not in blob:
+            errors.append(f"{label}: missing scripts/waa_guard.py Option A guard wiring")
+
+    for label, blob in (
+        ("Engineering/SKILL.md", eng),
+        ("Review/SKILL.md", rev),
+        ("review-checklist.md", checklist),
+    ):
+        if "末次改动后实跑验证通过" not in blob:
+            errors.append(f"{label}: missing edit-invalidates-prior-verification token '末次改动后实跑验证通过'")
+
+    if "handoff-write" not in eng or "handoff-write" not in handoff:
+        errors.append("Engineering/SKILL.md & delivery-handoff.md must wire `handoff-write`")
+    if "handoff-read" not in rev:
+        errors.append("Review/SKILL.md must wire `handoff-read`")
+
+    eng_s7 = extract_markdown_section(eng, "## 7.")
+    if "without echoing chat history" not in eng_s7:
+        errors.append("Engineering/SKILL.md §7.4 missing zero-chat-history-echo default")
+    if "do **NOT** echo historical user messages" not in sched:
+        errors.append("worker-scheduling.md missing zero-chat-history-echo default")
+
+    for tok in ("report-read", "report-append"):
+        if tok not in md_proto:
+            errors.append(f"md-report-protocol.md missing Option A command {tok!r}")
+
+    if "存起来" not in cap:
+        errors.append("Capture/SKILL.md missing uncompacted same-session plain-Chinese continuation ('存起来')")
+    if "按主推方案执行" not in evo:
+        errors.append("Evolve/SKILL.md missing uncompacted same-session plain-Chinese continuation ('按主推方案执行')")
+
+    reefs_sec = extract_markdown_section(upstream, "### 2.3 Suite-Specific Architectural Reefs")
+    for req_reef in (
+        "scripts/waa_guard.py",
+        "client lifecycle hooks",
+        "third-party dependencies",
+        "external CDNs",
+        "background loops",
+    ):
+        if req_reef not in reefs_sec:
+            errors.append(f"upstream-sync.md §2.3 Reef #4 missing required boundary {req_reef!r}")
+
     return errors
 
 
@@ -1498,7 +1654,6 @@ def run_in_memory_self_tests(raw_map: Dict[str, bytes]) -> Tuple[List[str], int]
         format_dirty_state(dflags) == "staged,unstaged,untracked,deleted",
         f"format_dirty_state order mismatch: {format_dirty_state(dflags)!r}",
     )
-    # When ONLY excluded files appear, S1 must become empty!
     s1_only_excl, flags_only_excl = parse_porcelain_z(
         b"?? .DS_Store\0?? sub/.DS_Store\0?? docs/report.md\0", md_rel="docs/report.md"
     )
@@ -1514,8 +1669,7 @@ def run_in_memory_self_tests(raw_map: Dict[str, bytes]) -> Tuple[List[str], int]
     h2, c2 = frame_git_hash(b"a", b"bc", b"", b"")
     expect(not c1 and not c2 and h1 != h2, f"len:bytes framing collision detected: {h1} == {h2}")
 
-    # D. hash_nogit_entries: closed 19-dir exclusion, .DS_Store, md_rel, broken symlink, order invariance
-    # Also test normalize_md_rel & resolve_exclude_md_rel with ., .., //, and subdir joins (Finding #1)
+    # D. normalize_md_rel, resolve_exclude_md_rel, format_s3_record & hash_nogit_entries
     expect(
         normalize_md_rel("./docs/../README.md") == "README.md",
         f"normalize_md_rel failed on ./docs/../README.md: {normalize_md_rel('./docs/../README.md')!r}",
@@ -1545,7 +1699,6 @@ def run_in_memory_self_tests(raw_map: Dict[str, bytes]) -> Tuple[List[str], int]
         "resolve_exclude_md_rel failed on './docs/../README.md' from root",
     )
 
-    # S3 untracked helper: handles symlink, regular file, and skips nested untracked repo dir cleanly
     def _boom_dir_read() -> bytes:
         raise IsADirectoryError("nested repo directory must not be read_bytes()")
 
@@ -1579,11 +1732,9 @@ def run_in_memory_self_tests(raw_map: Dict[str, bytes]) -> Tuple[List[str], int]
     base_hash = hash_nogit_entries(base_entries, md_rel="audit/report.md")
     expect(base_hash.startswith("nogit+") and len(base_hash) == 18, f"Bad nogit hash: {base_hash!r}")
 
-    # Order invariance
     rev_hash = hash_nogit_entries(list(reversed(base_entries)), md_rel="audit/report.md")
     expect(rev_hash == base_hash, "hash_nogit_entries not order-invariant")
 
-    # Symlink vs regular file with identical target text must differ (l:<sha256> tag)
     file_instead_of_link = [
         ("src/main.py", "file", b"print('hi')\n"),
         ("broken_link", "file", b"/does/not/exist/target"),
@@ -1593,7 +1744,6 @@ def run_in_memory_self_tests(raw_map: Dict[str, bytes]) -> Tuple[List[str], int]
         "Symlink digest collided with regular file digest",
     )
 
-    # All 19 excluded directories + .DS_Store + excluded md_rel (including .. and // forms)
     noisy_entries = list(base_entries)
     for d in sorted(NOGIT_EXCLUDED_DIRS):
         noisy_entries.append((f"{d}/noise.txt", "file", b"ignored"))
@@ -1614,23 +1764,25 @@ def run_in_memory_self_tests(raw_map: Dict[str, bytes]) -> Tuple[List[str], int]
         "hash_nogit_entries failed to exclude 'audit//report.md'",
     )
 
-    # Non-excluded file MUST alter hash
     changed_entries = list(base_entries) + [("src/extra.py", "file", b"x = 1\n")]
     expect(
         hash_nogit_entries(changed_entries, md_rel="audit/report.md") != base_hash,
         "Non-excluded file failed to alter nogit hash",
     )
 
-    # E. Negative controls: inject each regression in memory and PROVE the real validator REJECTS it
-    def mutate(
-        path: str, transform: Callable[[str], str]
-    ) -> Dict[str, bytes]:
+    # E. Negative controls NC1–NC23
+    def mutate(path: str, transform: Callable[[str], str]) -> Dict[str, bytes]:
         cloned = dict(raw_map)
         orig = cloned[path].decode("utf-8")
         mutated = transform(orig)
         if mutated == orig:
             raise AssertionError(f"Negative-control mutation on {path} was a no-op!")
         cloned[path] = mutated.encode("utf-8")
+        return cloned
+
+    def mutate_add(path: str, data: bytes) -> Dict[str, bytes]:
+        cloned = dict(raw_map)
+        cloned[path] = data
         return cloned
 
     live_eng_bytes = measure_skill_metrics(raw_map)["waa-engineering"]["full_bytes"]
@@ -1651,7 +1803,7 @@ def run_in_memory_self_tests(raw_map: Dict[str, bytes]) -> Tuple[List[str], int]
         (
             "NC2: upper-zone backtick in README.md",
             suite_7_doc_vibe_map_hygiene,
-            mutate("README.md", lambda s: s.replace("纯指令形态", "`纯指令形态`", 1)),
+            mutate("README.md", lambda s: s.replace("零第三方依赖", "`零第三方依赖`", 1)),
         ),
         (
             "NC3: upper-zone backtick in docs/使用教程.md",
@@ -1781,6 +1933,67 @@ def run_in_memory_self_tests(raw_map: Dict[str, bytes]) -> Tuple[List[str], int]
                 lambda s: s.replace('if [ ! -d "$TPL_DIR" ]; then', "if false; then", 1),
             ),
         ),
+        (
+            "NC19: byte-drift in 1 of 4 waa_guard.py copies",
+            suite_1_repo_inventory,
+            mutate(
+                "skills/waa-engineering-review/scripts/waa_guard.py",
+                lambda s: s + "\n# drift\n",
+            ),
+        ),
+        (
+            "NC20: third-party import (`import requests`) injected into waa_guard.py",
+            suite_1_repo_inventory,
+            mutate(
+                "skills/waa-engineering/scripts/waa_guard.py",
+                lambda s: s.replace("import sys\n", "import sys\nimport requests\n", 1),
+            ),
+        ),
+        (
+            "NC21: removal of `sys.dont_write_bytecode = True` from waa_guard.py",
+            suite_1_repo_inventory,
+            mutate(
+                "skills/waa-engineering/scripts/waa_guard.py",
+                lambda s: s.replace("sys.dont_write_bytecode = True", "# disabled", 1),
+            ),
+        ),
+        (
+            "NC22: extra unauthorized .py script under skills/",
+            suite_1_repo_inventory,
+            mutate_add("skills/waa-engineering/scripts/extra_helper.py", b"print('bad')\n"),
+        ),
+        (
+            "NC23a: forbidden 'cc-switch' skill manager token in README.md",
+            suite_7_doc_vibe_map_hygiene,
+            mutate("README.md", lambda s: s + "\nUse cc-switch to sync.\n"),
+        ),
+        (
+            "NC23b: forbidden standalone 'ccs' skill manager token in README.md",
+            suite_7_doc_vibe_map_hygiene,
+            mutate("README.md", lambda s: s + "\nUse ccs to sync.\n"),
+        ),
+        (
+            "NC24a: stale '12 项子命令' count in README.md",
+            suite_1_repo_inventory,
+            mutate("README.md", lambda s: s.replace("13 项子命令", "12 项子命令", 1)),
+        ),
+        (
+            "NC24b: mismatched negative-control count in README.md",
+            suite_1_repo_inventory,
+            mutate(
+                "README.md",
+                lambda s: s.replace(
+                    f"含 {EXPECTED_NEGATIVE_CONTROL_COUNT} 项负对照",
+                    f"含 {EXPECTED_NEGATIVE_CONTROL_COUNT - 1} 项负对照",
+                    1,
+                ),
+            ),
+        ),
+    )
+
+    expect(
+        len(neg_cases) == EXPECTED_NEGATIVE_CONTROL_COUNT,
+        f"EXPECTED_NEGATIVE_CONTROL_COUNT={EXPECTED_NEGATIVE_CONTROL_COUNT} != len(neg_cases)={len(neg_cases)}",
     )
 
     for label, validator, mutated_map in neg_cases:
@@ -1796,12 +2009,1135 @@ def suite_10_self_tests(raw_map: Dict[str, bytes]) -> List[str]:
 
 
 # ---------------------------------------------------------------------------
+# Suite 11: waa_guard.py Behavioral, Role-Lock & Isolated /tmp Round-Trip Suite
+# ---------------------------------------------------------------------------
+
+
+def _load_guard_module(script_path: Path, module_name: str) -> Any:
+    spec = importlib.util.spec_from_file_location(module_name, str(script_path))
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Could not create import spec for {script_path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _call_guard_main(mod: Any, argv: Sequence[str], stdin_text: str = "") -> Tuple[int, str, str]:
+    out_buf = io.StringIO()
+    err_buf = io.StringIO()
+    old_stdin = sys.stdin
+    try:
+        sys.stdin = io.StringIO(stdin_text)
+        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+            rc = mod.main(list(argv))
+    finally:
+        sys.stdin = old_stdin
+    return int(rc), out_buf.getvalue(), err_buf.getvalue()
+
+
+def _make_valid_f_card(card_id: str, date_str: str = "2026-12-23", extra_line: str = "") -> str:
+    extra = f" {extra_line}" if extra_line else ""
+    return (
+        "---\n"
+        '格式: "经验卡/1"\n'
+        f'编号: "{card_id}"\n'
+        f'日期: "{date_str}"\n'
+        '项目代号: "demo-app"\n'
+        '方向: "反面踩坑"\n'
+        '类别: "失实或关键缺证"\n'
+        '裁决: "与事实不符"\n'
+        "---\n\n"
+        "# 保存接口未落盘但前端提示成功\n\n"
+        "- 环境：未知。\n"
+        "- 对象：目标保持设置保存持久化，指纹 nogit+1234567890ab。\n"
+        "- 声明：修改后设置已写入本地存储。\n"
+        f"- 证据：实际观察（真实隔离存储）重新读取为空。{extra}\n"
+        "- 影响：刷新页面后配置回退，离线导出尚未验证。\n"
+        "- 经过：先仅看界面提示误判通过 → 补隔离落盘回读后定位缺少提交写入。\n"
+        "- 复用与防呆线索：凡涉及持久化改动一律在隔离目录独立回读。\n"
+    )
+
+
+def _make_valid_e_record(
+    e_id: str,
+    cards: Sequence[str],
+    status: str = "已归结免改",
+    source_note: str = "归结本地经验卡核验。",
+    date_str: str = "2026-12-23",
+) -> str:
+    cards_yaml = "[" + ", ".join(f'"{c}"' for c in cards) + "]"
+    return (
+        "---\n"
+        '格式: "演进记录/1"\n'
+        f'编号: "{e_id}"\n'
+        f'日期: "{date_str}"\n'
+        f"归结卡片: {cards_yaml}\n"
+        '对象: "项目"\n'
+        '决定: "不改"\n'
+        f'状态: "{status}"\n'
+        "---\n\n"
+        "# 确认属单仓实现缺陷，无需新增通用技能规则\n\n"
+        f"- 来源：{source_note}\n"
+        "- 事实与反例：已有真实隔离存储回读证据；若跨项目复发两次则推翻免改判断。\n"
+        "- 最小处置：转交项目补持久化回归测试，不动其他技能层。\n"
+        "- 验证（只填本次适用的一档；免改或仅转交项目填不适用）：不适用。\n"
+        "- 结果与决定：预期保持通用规则精简，已核对不改，未测跨端真机。\n"
+    )
+
+
+def _run_guard_cli(
+    script_path: Path,
+    args: Sequence[str],
+    *,
+    stdin_text: str = "",
+    home_dir: Optional[Path] = None,
+    cwd: Optional[Path] = None,
+) -> Tuple[int, str, str]:
+    env = os.environ.copy()
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["LC_ALL"] = "C"
+    if home_dir is not None:
+        env["HOME"] = str(home_dir)
+    proc = subprocess.run(
+        [sys.executable, "-B", str(script_path), *args],
+        input=stdin_text,
+        text=True,
+        capture_output=True,
+        env=env,
+        cwd=str(cwd) if cwd else None,
+        check=False,
+    )
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def _parse_cli_json(stdout_text: str, stderr_text: str = "") -> Dict[str, Any]:
+    for text in (stdout_text, stderr_text):
+        stripped = text.strip()
+        if stripped.startswith("{"):
+            try:
+                parsed = json.loads(stripped)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError:
+                pass
+    return {}
+
+
+def suite_11_waa_guard_behavioral_and_isolation(_raw_map: Dict[str, bytes]) -> List[str]:
+    """Verify all 13 waa_guard.py subcommands via real CLI subprocesses, os.open spies & #1–#11 probes."""
+    errors: List[str] = []
+
+    def check(cond: bool, msg: str) -> None:
+        if not cond:
+            errors.append(msg)
+
+    pre_repo_fp = compute_fingerprint(REPO_ROOT)
+
+    script_paths: Dict[str, Path] = {
+        skill: REPO_ROOT / "skills" / skill / "scripts" / "waa_guard.py" for skill in SKILLS_ORDER
+    }
+    guards: Dict[str, Any] = {
+        skill: _load_guard_module(sp, f"_waa_guard_{skill.replace('-', '_')}")
+        for skill, sp in script_paths.items()
+    }
+    eng_p = script_paths["waa-engineering"]
+    rev_p = script_paths["waa-engineering-review"]
+    cap_p = script_paths["waa-engineering-capture"]
+    evo_p = script_paths["waa-engineering-evolve"]
+
+    eng_g = guards["waa-engineering"]
+    rev_g = guards["waa-engineering-review"]
+    cap_g = guards["waa-engineering-capture"]
+    evo_g = guards["waa-engineering-evolve"]
+
+    # 1. Live CLI fingerprint parity, --assert-match & runtime build_parser() subcommand count (13)
+    rc_fp, out_fp, err_fp = _run_guard_cli(eng_p, ["fingerprint", "--workspace", str(REPO_ROOT)])
+    check(
+        rc_fp == 0 and out_fp.strip() == pre_repo_fp,
+        f"CLI fingerprint parity failed: rc={rc_fp}, out={out_fp!r}, err={err_fp!r}, exp={pre_repo_fp!r}",
+    )
+    rc_m, _, _ = _run_guard_cli(
+        eng_p, ["fingerprint", "--workspace", str(REPO_ROOT), "--assert-match", pre_repo_fp]
+    )
+    check(rc_m == 0, f"CLI fingerprint --assert-match matching fp exited {rc_m}, expected 0")
+    rc_mm, _, _ = _run_guard_cli(
+        eng_p,
+        ["fingerprint", "--workspace", str(REPO_ROOT), "--assert-match", "0000000+000000000000 (clean)"],
+    )
+    check(rc_mm == 2, f"CLI fingerprint --assert-match wrong fp exited {rc_mm}, expected 2")
+
+    live_subcmds = next(
+        len(action.choices)
+        for action in eng_g.build_parser()._subparsers._group_actions
+        if hasattr(action, "choices") and action.choices
+    )
+    ast_subcmds = count_guard_subcommands_ast(eng_p.read_text(encoding="utf-8"))
+    check(
+        live_subcmds == ast_subcmds == 13,
+        f"build_parser() subcommand count mismatch: live={live_subcmds}, ast={ast_subcmds}, expected 13",
+    )
+
+    # 2. Physical caller-skill vault role lock (Reef #2) hooking os.stat/lstat/realpath/os.open/builtins.open
+    orig_stat = os.stat
+    orig_lstat = os.lstat
+    orig_realpath = os.path.realpath
+    orig_os_open = os.open
+    orig_builtins_open = builtins.open
+    config_touches: List[str] = []
+
+    def _watch_cfg(op: str, path: Any) -> None:
+        s = os.fspath(path) if isinstance(path, (str, bytes, os.PathLike)) else ""
+        s_str = s.decode("utf-8", "ignore") if isinstance(s, bytes) else str(s)
+        if ".config" in s_str.casefold():
+            config_touches.append(f"{op}:{s_str}")
+
+    def _spy_stat(path: Any, *a: Any, **kw: Any) -> Any:
+        _watch_cfg("stat", path)
+        return orig_stat(path, *a, **kw)
+
+    def _spy_lstat(path: Any, *a: Any, **kw: Any) -> Any:
+        _watch_cfg("lstat", path)
+        return orig_lstat(path, *a, **kw)
+
+    def _spy_realpath(path: Any, *a: Any, **kw: Any) -> Any:
+        _watch_cfg("realpath", path)
+        return orig_realpath(path, *a, **kw)
+
+    def _spy_os_open(path: Any, *a: Any, **kw: Any) -> Any:
+        _watch_cfg("os.open", path)
+        return orig_os_open(path, *a, **kw)
+
+    def _spy_builtins_open(file: Any, *a: Any, **kw: Any) -> Any:
+        _watch_cfg("open", file)
+        return orig_builtins_open(file, *a, **kw)
+
+    os.stat = _spy_stat  # type: ignore[assignment]
+    os.lstat = _spy_lstat  # type: ignore[assignment]
+    os.path.realpath = _spy_realpath  # type: ignore[assignment]
+    os.open = _spy_os_open  # type: ignore[assignment]
+    builtins.open = _spy_builtins_open  # type: ignore[assignment]
+    try:
+        role_denied_cases = (
+            ("eng/vault-status", eng_g, ["vault-status"]),
+            ("eng/vault-capture", eng_g, ["vault-capture", "--card-stdin"]),
+            ("eng/vault-archive", eng_g, ["vault-archive"]),
+            ("eng/vault-init", eng_g, ["vault-init", "--target-dir", "/tmp/never"]),
+            ("rev/vault-status", rev_g, ["vault-status"]),
+            ("rev/vault-capture", rev_g, ["vault-capture", "--card-stdin"]),
+            ("rev/vault-archive", rev_g, ["vault-archive"]),
+            ("rev/vault-init", rev_g, ["vault-init", "--target-dir", "/tmp/never"]),
+            ("cap/vault-status", cap_g, ["vault-status"]),
+            ("cap/vault-archive", cap_g, ["vault-archive"]),
+            ("cap/vault-init", cap_g, ["vault-init", "--target-dir", "/tmp/never"]),
+            ("evo/vault-capture", evo_g, ["vault-capture", "--card-stdin"]),
+        )
+        for label, gmod, argv in role_denied_cases:
+            rc, _, _ = _call_guard_main(gmod, argv)
+            check(rc == 2, f"Caller-skill role lock failed for {label}: rc={rc}, expected 2")
+        check(
+            len(config_touches) == 0,
+            f"Caller-skill role lock touched ~/.config before refusing: {config_touches}",
+        )
+    finally:
+        os.stat = orig_stat
+        os.lstat = orig_lstat
+        os.path.realpath = orig_realpath
+        os.open = orig_os_open
+        builtins.open = orig_builtins_open
+
+    # Real CLI subprocess spot-check on caller-skill role locks
+    for label, sp, argv in (
+        ("cli eng/vault-status", eng_p, ["vault-status"]),
+        ("cli rev/vault-capture", rev_p, ["vault-capture", "--card-stdin"]),
+        ("cli cap/vault-init", cap_p, ["vault-init", "--target-dir", "/tmp/never"]),
+        ("cli evo/vault-capture", evo_p, ["vault-capture", "--card-stdin"]),
+    ):
+        rc, out, err = _run_guard_cli(sp, argv)
+        j = _parse_cli_json(out, err)
+        check(rc == 2 and j.get("status") == "ROLE_LOCK_DENIED", f"{label} failed: rc={rc}, json={j}")
+
+    # 3 & 4 & 5. All ephemeral /tmp subprocess + regression probes (#1–#11), ZERO shell rm, ZERO leftovers
+    td_path_str: Optional[str] = None
+    with tempfile.TemporaryDirectory(prefix="waa-selftest-", dir="/tmp") as td:
+        td_path_str = td
+        td_p = Path(td)
+        tmp_root = td_p / "tmproot"
+        ws_dir = td_p / "ws"
+        reports_dir = td_p / "reports"
+        outside_dir = td_p / "outside"
+        tmp_root.mkdir()
+        ws_dir.mkdir()
+        reports_dir.mkdir()
+        outside_dir.mkdir()
+
+        # Populate Non-Git synthetic workspace
+        (ws_dir / "app.py").write_text("print('v1')\n", encoding="utf-8")
+        (ws_dir / "app.sqlite").write_bytes(b"SQLite format 3\x00main")
+        (ws_dir / "app.sqlite-wal").write_bytes(b"wal-bytes")
+        (ws_dir / "app.sqlite-shm").write_bytes(b"shm-bytes")
+        (ws_dir / "app.sqlite-journal").write_bytes(b"journal-bytes")
+        (ws_dir / "README.md").write_text("# ws readme\n", encoding="utf-8")
+        (ws_dir / "GLOSSARY.md").write_text("# glossary\n", encoding="utf-8")
+        (ws_dir / "docs" / "adr").mkdir(parents=True)
+        (ws_dir / "src").mkdir()
+        (ws_dir / ".git").mkdir()
+        (ws_dir / ".git" / "dummy").write_text("ignored", encoding="utf-8")
+        (outside_dir / "secret.sqlite").write_bytes(b"SQLite format 3\x00outside")
+
+        # --- Finding #1: Case-insensitive Phase 1 path security with 0 stat/lstat/realpath/os.open/open ---
+        p1_touches: List[str] = []
+
+        def _watch_p1(op: str, path: Any) -> None:
+            s = os.fspath(path) if isinstance(path, (str, bytes, os.PathLike)) else ""
+            s_str = s.decode("utf-8", "ignore") if isinstance(s, bytes) else str(s)
+            low = s_str.casefold()
+            if any(
+                k in low
+                for k in (
+                    ".config/waa-engineering",
+                    "01-待复盘",
+                    "readme.md",
+                    "glossary.md",
+                    "/docs/adr/",
+                    "/src/evil.md",
+                    "/skills/evil.md",
+                    "f-20261223-ab12-x.md",
+                )
+            ):
+                p1_touches.append(f"{op}:{s_str}")
+
+        def _p1_stat(path: Any, *a: Any, **kw: Any) -> Any:
+            _watch_p1("stat", path)
+            return orig_stat(path, *a, **kw)
+
+        def _p1_lstat(path: Any, *a: Any, **kw: Any) -> Any:
+            _watch_p1("lstat", path)
+            return orig_lstat(path, *a, **kw)
+
+        def _p1_realpath(path: Any, *a: Any, **kw: Any) -> Any:
+            _watch_p1("realpath", path)
+            return orig_realpath(path, *a, **kw)
+
+        def _p1_os_open(path: Any, *a: Any, **kw: Any) -> Any:
+            _watch_p1("os.open", path)
+            return orig_os_open(path, *a, **kw)
+
+        def _p1_open(file: Any, *a: Any, **kw: Any) -> Any:
+            _watch_p1("open", file)
+            return orig_builtins_open(file, *a, **kw)
+
+        os.stat = _p1_stat  # type: ignore[assignment]
+        os.lstat = _p1_lstat  # type: ignore[assignment]
+        os.path.realpath = _p1_realpath  # type: ignore[assignment]
+        os.open = _p1_os_open  # type: ignore[assignment]
+        builtins.open = _p1_open  # type: ignore[assignment]
+        try:
+            bad_report_paths = (
+                "~/.config/waa-engineering/loop_root",
+                "~/a/../.config/waa-engineering/x.md",
+                "~/.CONFIG/waa-engineering/evil.md",
+                "/any/01-待复盘/F-20261223-abcd-x.md",
+                str(ws_dir / "f-20261223-ab12-x.md"),
+                str(ws_dir / "readme.md"),
+                str(ws_dir / "glossary.md"),
+                str(ws_dir / "DOCS/ADR/001.md"),
+                str(ws_dir / "SRC/evil.md"),
+                str(ws_dir / "SKILLS/evil.md"),
+                "/tmp/bad.html",
+            )
+            for bad_p in bad_report_paths:
+                rc, _, _ = _call_guard_main(
+                    rev_g, ["report-check-path", "--file", bad_p, "--workspace", str(ws_dir)]
+                )
+                check(rc == 2, f"Finding #1: report-check-path failed to refuse {bad_p!r}: rc={rc}")
+            check(
+                len(p1_touches) == 0,
+                f"Finding #1: Phase 1 zero-stat/os.open violated: {p1_touches}",
+            )
+        finally:
+            os.stat = orig_stat
+            os.lstat = orig_lstat
+            os.path.realpath = orig_realpath
+            os.open = orig_os_open
+            builtins.open = orig_builtins_open
+
+        # --- Finding #2 & #10 & --json-stdin & --expired-only via real CLI ---
+        bad_handoff_payloads = (
+            ("null original_prompt", json.dumps({"original_prompt": None})),
+            ("whitespace original_prompt", json.dumps({"original_prompt": "   \t\n"})),
+            ("string bool compacted_gap", json.dumps({"original_prompt": "ok", "compacted_gap": "false"})),
+            ("string bool post_edit_verified", json.dumps({"original_prompt": "ok", "post_edit_verified": "false"})),
+            ("secret sk- token", json.dumps({"original_prompt": "Use sk-abcdefghijklmnopqrstuvwxyz123456"})),
+            ("secret Cookie header", json.dumps({"original_prompt": "Cookie: session=supersecretvalue123456"})),
+            ("secret Basic auth", json.dumps({"original_prompt": "Authorization: Basic dXNlcjpwYXNzMTIzNDU2"})),
+        )
+        for label, payload in bad_handoff_payloads:
+            rc, out, err = _run_guard_cli(
+                eng_p,
+                ["handoff-write", "--workspace", str(ws_dir), "--tmp-root", str(tmp_root), "--json-stdin"],
+                stdin_text=payload,
+            )
+            check(rc == 2, f"Finding #2/#10 handoff-write failed to reject {label}: rc={rc}, out={out!r}")
+
+        # Valid --json-stdin with baseline_dirty as str AND harmless snake_case prose (#10 positive)
+        valid_hw_str = json.dumps(
+            {
+                "original_prompt": "Fix token: authentication_flow_validation cleanly",
+                "mid_task_decisions": ["无中途变更决议（confirmed none）"],
+                "declared_load": "single-user local",
+                "redlines": "no regressions",
+                "baseline_dirty": "M app.py",
+                "claims": ["persisted"],
+                "evidence_paths": ["app.py"],
+                "compacted_gap": False,
+                "post_edit_verified": True,
+            }
+        )
+        rc, out, err = _run_guard_cli(
+            eng_p,
+            ["handoff-write", "--workspace", str(ws_dir), "--tmp-root", str(tmp_root), "--json-stdin"],
+            stdin_text=valid_hw_str,
+        )
+        hw_j = _parse_cli_json(out, err)
+        check(
+            rc == 0 and hw_j.get("ok") is True and hw_j.get("readback_verified") is True,
+            f"CLI handoff-write --json-stdin (str baseline_dirty + snake_case prose) failed: rc={rc}, out={out!r}",
+        )
+        ticket_p = Path(hw_j["ticket_path"]) if hw_j.get("ticket_path") else None
+        if ticket_p and os.name == "posix":
+            check(
+                stat.S_IMODE(os.stat(ticket_p).st_mode) == 0o600,
+                f"CLI handoff ticket mode != 0600: {oct(stat.S_IMODE(os.stat(ticket_p).st_mode))}",
+            )
+
+        # Valid --json-stdin with baseline_dirty as list[str]
+        valid_hw_list = json.dumps(
+            {
+                "original_prompt": "Ensure checkout persists cleanly",
+                "mid_task_decisions": [],
+                "baseline_dirty": ["M app.py"],
+                "compacted_gap": False,
+                "post_edit_verified": True,
+            }
+        )
+        rc, out, err = _run_guard_cli(
+            eng_p,
+            ["handoff-write", "--workspace", str(ws_dir), "--tmp-root", str(tmp_root), "--json-stdin"],
+            stdin_text=valid_hw_list,
+        )
+        check(rc == 0, f"CLI handoff-write --json-stdin (list baseline_dirty) failed: rc={rc}, out={out!r}")
+
+        rc, out, err = _run_guard_cli(
+            rev_p, ["handoff-read", "--workspace", str(ws_dir), "--tmp-root", str(tmp_root)]
+        )
+        hr_j = _parse_cli_json(out, err)
+        check(rc == 0 and hr_j.get("status") == "VALID", f"CLI handoff-read VALID failed: rc={rc}, j={hr_j}")
+
+        # Finding #2: compacted_gap=true ticket MUST be refused by handoff-read as INCOMPLETE_INTENT (never VALID!)
+        gap_payload = json.dumps(
+            {
+                "original_prompt": "",
+                "compacted_gap": True,
+                "post_edit_verified": True,
+            }
+        )
+        rc_gw, out_gw, _ = _run_guard_cli(
+            eng_p,
+            ["handoff-write", "--workspace", str(ws_dir), "--tmp-root", str(tmp_root), "--json-stdin"],
+            stdin_text=gap_payload,
+        )
+        check(rc_gw == 0, f"handoff-write with compacted_gap=true failed: rc={rc_gw}, out={out_gw!r}")
+        rc_gr, out_gr, err_gr = _run_guard_cli(
+            rev_p, ["handoff-read", "--workspace", str(ws_dir), "--tmp-root", str(tmp_root)]
+        )
+        gr_j = _parse_cli_json(out_gr, err_gr)
+        check(
+            rc_gr == 2 and gr_j.get("status") == "INCOMPLETE_INTENT",
+            f"Finding #2: handoff-read must return rc=2 INCOMPLETE_INTENT on compacted_gap=true: rc={rc_gr}, j={gr_j}",
+        )
+
+        # Rewrite valid ticket, mutate ws/app.py -> STALE_FINGERPRINT
+        rc, _, _ = _run_guard_cli(
+            eng_p,
+            ["handoff-write", "--workspace", str(ws_dir), "--tmp-root", str(tmp_root), "--json-stdin"],
+            stdin_text=valid_hw_list,
+        )
+        check(rc == 0, "handoff-write rewrite before stale check failed")
+        (ws_dir / "app.py").write_text("print('v2')\n", encoding="utf-8")
+        rc_st, out_st, err_st = _run_guard_cli(
+            rev_p, ["handoff-read", "--workspace", str(ws_dir), "--tmp-root", str(tmp_root)]
+        )
+        check(
+            rc_st == 2 and _parse_cli_json(out_st, err_st).get("status") == "STALE_FINGERPRINT",
+            f"CLI handoff-read STALE_FINGERPRINT failed: rc={rc_st}, out={out_st!r}",
+        )
+
+        # Test handoff-clean --expired-only vs --workspace via real CLI
+        exp_ticket = tmp_root / "waa-handoff-deadbeef00000001.json"
+        old_epoch = time.time() - 200_000
+        exp_ticket.write_text(
+            json.dumps({"schema": "waa-handoff/1", "created_at_epoch": old_epoch, "ttl_seconds": 86400}),
+            encoding="utf-8",
+        )
+        os.utime(exp_ticket, (old_epoch, old_epoch))
+        rc_exp, out_exp, err_exp = _run_guard_cli(
+            eng_p, ["handoff-clean", "--expired-only", "--tmp-root", str(tmp_root)]
+        )
+        check(
+            rc_exp == 0 and not exp_ticket.exists() and ticket_p is not None and ticket_p.exists(),
+            f"CLI handoff-clean --expired-only failed: rc={rc_exp}, out={out_exp!r}, err={err_exp!r}",
+        )
+        rc_hc, out_hc, err_hc = _run_guard_cli(
+            eng_p, ["handoff-clean", "--workspace", str(ws_dir), "--tmp-root", str(tmp_root)]
+        )
+        check(
+            rc_hc == 0 and ticket_p is not None and not ticket_p.exists(),
+            f"CLI handoff-clean --workspace failed: rc={rc_hc}, out={out_hc!r}, err={err_hc!r}",
+        )
+
+        # --- Finding #4: CommonMark Phase 1 stripping (double space, leading space, 4-space indented fence) ---
+        bilateral_md = reports_dir / "bilateral_cm.md"
+        bilateral_md.write_text(
+            "# 共享验收报告\n\n"
+            "## 独立验收报告 · 第 1 轮 · 2026-12-23（新会话独立验收）\n\n"
+            "围栏内示例：\n"
+            "```markdown\n"
+            "## 交付与整改记录 · 第 99 轮 · 2026-12-23\n"
+            "FENCED_EXAMPLE_KEEP\n"
+            "```\n\n"
+            "4 空格缩进代码不应开启围栏：\n\n"
+            "    ```bash\n"
+            "    echo hello\n\n"
+            "##  交付与整改记录 · 第 1 轮 · 2026-12-23\n\n"
+            "SECRET_DOUBLE_SPACE_XYZ\n\n"
+            " ## 交付与整改记录 · 第 2 轮 · 2026-12-23\n\n"
+            "SECRET_LEADING_SPACE_XYZ\n\n"
+            "## 交付与整改记录 · 第 3 轮 · 2026-12-23\n\n"
+            "SECRET_AFTER_INDENTED_CODE_XYZ\n",
+            encoding="utf-8",
+        )
+        rc_p1, out_p1, err_p1 = _run_guard_cli(
+            rev_p,
+            ["report-read", "--file", str(bilateral_md), "--phase", "1", "--mode", "A", "--workspace", str(ws_dir)],
+        )
+        p1_j = _parse_cli_json(out_p1, err_p1)
+        p1_content = p1_j.get("content", "")
+        check(
+            rc_p1 == 0
+            and "FENCED_EXAMPLE_KEEP" in p1_content
+            and "SECRET_DOUBLE_SPACE_XYZ" not in p1_content
+            and "SECRET_LEADING_SPACE_XYZ" not in p1_content
+            and "SECRET_AFTER_INDENTED_CODE_XYZ" not in p1_content
+            and p1_j.get("stripped_delivery_sections") == 3,
+            f"Finding #4: CLI report-read Phase 1 CommonMark stripping failed: rc={rc_p1}, j={p1_j}",
+        )
+        rc_p2, out_p2, err_p2 = _run_guard_cli(
+            rev_p,
+            ["report-read", "--file", str(bilateral_md), "--phase", "2", "--workspace", str(ws_dir)],
+        )
+        p2_content = _parse_cli_json(out_p2, err_p2).get("content", "")
+        check(
+            rc_p2 == 0
+            and "SECRET_DOUBLE_SPACE_XYZ" in p2_content
+            and "SECRET_LEADING_SPACE_XYZ" in p2_content
+            and "SECRET_AFTER_INDENTED_CODE_XYZ" in p2_content,
+            f"Finding #4: CLI report-read Phase 2 extraction failed: rc={rc_p2}",
+        )
+
+        # --- Finding #3, #5, #10 & --role review-b via real CLI report-append ---
+        rep_p = reports_dir / "shared_roundtrip.md"
+        # #3 & #10 positive: compliant disclaimers + backticked `可放行` + harmless snake_case token
+        compliant_body = (
+            "DONE: 修复落盘逻辑，末次改动后实跑验证通过。\n"
+            "注意：本记录不构成可放行，也不替代新会话独立验收。\n"
+            "施工端禁止自宣 `可放行`。\n"
+            "已补齐 token: authentication_flow_validation 边界测试。\n"
+        )
+        rc, out, err = _run_guard_cli(
+            eng_p,
+            [
+                "report-append",
+                "--file", str(rep_p),
+                "--role", "engineering",
+                "--workspace", str(ws_dir),
+                "--session-round", "1",
+                "--date", "2026-12-23",
+                "--body-stdin",
+            ],
+            stdin_text=compliant_body,
+        )
+        check(
+            rc == 0 and _parse_cli_json(out, err).get("round") == 1,
+            f"Finding #3/#10: engineering compliant disclaimer falsely rejected: rc={rc}, out={out!r}",
+        )
+
+        # #3 negative: affirmative self-sign-off claims MUST be rejected
+        for bad_claim in ("裁决：可放行", "本轮已完成新会话独立验收"):
+            rc, out, err = _run_guard_cli(
+                eng_p,
+                [
+                    "report-append",
+                    "--file", str(rep_p),
+                    "--role", "engineering",
+                    "--workspace", str(ws_dir),
+                    "--session-round", "2",
+                    "--body-stdin",
+                ],
+                stdin_text=bad_claim,
+            )
+            check(
+                rc == 2 and _parse_cli_json(out, err).get("status") == "FORBIDDEN_VERDICT_CLAIM",
+                f"Finding #3: affirmative claim {bad_claim!r} not rejected: rc={rc}, out={out!r}",
+            )
+
+        # #10 negative: Cookie & Basic auth refused in report-append
+        for bad_hdr in ("Cookie: sid=supersecretvalue123456", "Authorization: Basic dXNlcjpwYXNzMTIzNDU2"):
+            rc, out, err = _run_guard_cli(
+                eng_p,
+                [
+                    "report-append",
+                    "--file", str(rep_p),
+                    "--role", "engineering",
+                    "--workspace", str(ws_dir),
+                    "--session-round", "2",
+                    "--body-stdin",
+                ],
+                stdin_text=bad_hdr,
+            )
+            check(
+                rc == 2 and _parse_cli_json(out, err).get("status") == "SECRET_DETECTED",
+                f"Finding #10: secret header {bad_hdr!r} not refused in report-append: rc={rc}, out={out!r}",
+            )
+
+        # Engineering overwrite refused
+        rc, out, err = _run_guard_cli(
+            eng_p,
+            [
+                "report-append",
+                "--file", str(rep_p),
+                "--role", "engineering",
+                "--workspace", str(ws_dir),
+                "--session-round", "2",
+                "--allow-one-time-overwrite",
+                "--body-stdin",
+            ],
+            stdin_text="Attempt overwrite",
+        )
+        check(
+            rc == 2 and _parse_cli_json(out, err).get("status") == "OVERWRITE_FORBIDDEN_FOR_ENGINEERING",
+            f"engineering overwrite not refused: rc={rc}, out={out!r}",
+        )
+
+        # review-a r1 -> bilateral single-party overwrite refused -> review-a r2 SHA-256 prefix preserved
+        rc, out, err = _run_guard_cli(
+            rev_p,
+            [
+                "report-append",
+                "--file", str(rep_p),
+                "--role", "review-a",
+                "--workspace", str(ws_dir),
+                "--session-round", "1",
+                "--date", "2026-12-23",
+                "--review-mode", "新会话独立验收",
+                "--body-stdin",
+            ],
+            stdin_text="裁决：阻断放行，发现 1 项阻塞。",
+        )
+        check(rc == 0 and _parse_cli_json(out, err).get("round") == 1, f"CLI review-a r1 failed: rc={rc}, out={out!r}")
+
+        rc, out, err = _run_guard_cli(
+            rev_p,
+            [
+                "report-append",
+                "--file", str(rep_p),
+                "--role", "review-a",
+                "--workspace", str(ws_dir),
+                "--session-round", "2",
+                "--review-mode", "新会话独立验收",
+                "--allow-one-time-overwrite",
+                "--body-stdin",
+            ],
+            stdin_text="Attempt bilateral wipe",
+        )
+        check(
+            rc == 2 and _parse_cli_json(out, err).get("status") == "BILATERAL_OVERWRITE_REFUSED",
+            f"CLI bilateral overwrite not refused: rc={rc}, out={out!r}",
+        )
+
+        before_r2_bytes = rep_p.read_bytes()
+        before_r2_sha = hashlib.sha256(before_r2_bytes).hexdigest()
+        rc, out, err = _run_guard_cli(
+            rev_p,
+            [
+                "report-append",
+                "--file", str(rep_p),
+                "--role", "review-a",
+                "--workspace", str(ws_dir),
+                "--session-round", "2",
+                "--date", "2026-12-23",
+                "--review-mode", "新会话独立验收",
+                "--body-stdin",
+            ],
+            stdin_text="裁决：可放行，全部关键项已证实。",
+        )
+        ra2_j = _parse_cli_json(out, err)
+        after_r2_bytes = rep_p.read_bytes()
+        check(
+            rc == 0
+            and ra2_j.get("round") == 2
+            and ra2_j.get("prefix_preserved") is True
+            and ra2_j.get("readback_verified") is True
+            and ra2_j.get("prior_sha256") == before_r2_sha
+            and after_r2_bytes[: len(before_r2_bytes)] == before_r2_bytes,
+            f"CLI review-a r2 SHA-256 prefix check failed: rc={rc}, j={ra2_j}",
+        )
+
+        # --role review-b via real CLI
+        rep_b = reports_dir / "cold_audit.md"
+        rc, out, err = _run_guard_cli(
+            rev_p,
+            [
+                "report-append",
+                "--file", str(rep_b),
+                "--role", "review-b",
+                "--workspace", str(ws_dir),
+                "--session-round", "1",
+                "--date", "2026-12-23",
+                "--review-mode", "全仓/模块独立体检模式",
+                "--body-stdin",
+            ],
+            stdin_text="裁决：健康，无高危隐患。",
+        )
+        rb_j = _parse_cli_json(out, err)
+        check(
+            rc == 0
+            and rb_j.get("round") == 1
+            and str(rb_j.get("heading", "")).startswith("## 全仓/模块独立体检报告 · 第 1 轮 · "),
+            f"CLI report-append --role review-b failed: rc={rc}, j={rb_j}",
+        )
+
+        # Finding #5: dangling symlink target refusal in report-append
+        redirected_target = reports_dir / "redirected.md"
+        dangling_link = reports_dir / "dangling_link.md"
+        os.symlink(str(redirected_target), str(dangling_link))
+        rc_dl, out_dl, err_dl = _run_guard_cli(
+            rev_p,
+            [
+                "report-append",
+                "--file", str(dangling_link),
+                "--role", "review-a",
+                "--workspace", str(ws_dir),
+                "--session-round", "1",
+                "--review-mode", "新会话独立验收",
+                "--body-stdin",
+            ],
+            stdin_text="Should not create redirected target",
+        )
+        check(
+            rc_dl == 2
+            and _parse_cli_json(out_dl, err_dl).get("status") == "UNSAFE_REPORT_TARGET"
+            and not redirected_target.exists(),
+            f"Finding #5: dangling symlink refusal failed: rc={rc_dl}, out={out_dl!r}",
+        )
+
+        # --- Finding #6: sandbox-init sqlite-only (escape block + -wal/-shm/-journal) & Git full tracked src/build/gen.py ---
+        linkdir = ws_dir / "linkdir"
+        os.symlink(str(outside_dir), str(linkdir))
+        rc_esc, out_esc, _ = _run_guard_cli(
+            rev_p,
+            [
+                "sandbox-init",
+                "--workspace", str(ws_dir),
+                "--label", "review",
+                "--copy-mode", "sqlite-only",
+                "--db", "linkdir/secret.sqlite",
+                "--tmp-root", str(tmp_root),
+            ],
+        )
+        check(rc_esc == 2, f"Finding #6: sqlite-only symlink ancestor escape not refused: rc={rc_esc}, out={out_esc!r}")
+        os.unlink(linkdir)
+
+        rc_sq, out_sq, err_sq = _run_guard_cli(
+            rev_p,
+            [
+                "sandbox-init",
+                "--workspace", str(ws_dir),
+                "--label", "review",
+                "--copy-mode", "sqlite-only",
+                "--db", "app.sqlite",
+                "--tmp-root", str(tmp_root),
+            ],
+        )
+        sq_j = _parse_cli_json(out_sq, err_sq)
+        check(rc_sq == 0 and sq_j.get("ok") is True, f"Finding #6: sqlite-only valid copy failed: rc={rc_sq}, j={sq_j}")
+        if sq_j.get("sandbox_workspace"):
+            sb_sq_ws = Path(sq_j["sandbox_workspace"])
+            for db_part in ("app.sqlite", "app.sqlite-wal", "app.sqlite-shm", "app.sqlite-journal"):
+                check((sb_sq_ws / db_part).is_file(), f"Finding #6: sqlite-only missing {db_part}")
+            rc_sqc, _, _ = _run_guard_cli(
+                rev_p,
+                [
+                    "sandbox-clean",
+                    "--sandbox", sq_j["sandbox_root"],
+                    "--workspace", str(ws_dir),
+                    "--expect-fp", sq_j["baseline_fingerprint"],
+                    "--tmp-root", str(tmp_root),
+                ],
+            )
+            check(rc_sqc == 0 and not Path(sq_j["sandbox_root"]).exists(), f"sqlite-only sandbox-clean failed: rc={rc_sqc}")
+
+        # Isolated mini Git repo: tracked src/build/gen.py MUST be preserved in full sandbox copy!
+        git_ws = td_p / "gitws"
+        git_ws.mkdir()
+        git_env = os.environ.copy()
+        git_env["LC_ALL"] = "C"
+        subprocess.run(["git", "-C", str(git_ws), "init", "-q"], env=git_env, check=True)
+        subprocess.run(["git", "-C", str(git_ws), "config", "user.email", "test@example.com"], env=git_env, check=True)
+        subprocess.run(["git", "-C", str(git_ws), "config", "user.name", "Test"], env=git_env, check=True)
+        (git_ws / "src" / "build").mkdir(parents=True)
+        (git_ws / "src" / "build" / "gen.py").write_text("VALUE = 42\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(git_ws), "add", "-f", "src/build/gen.py"], env=git_env, check=True)
+        subprocess.run(["git", "-C", str(git_ws), "commit", "-q", "-m", "init"], env=git_env, check=True)
+        (git_ws / "node_modules").mkdir()
+        (git_ws / "node_modules" / "ignored.js").write_text("x", encoding="utf-8")
+
+        rc_gf, out_gf, err_gf = _run_guard_cli(
+            rev_p,
+            ["sandbox-init", "--workspace", str(git_ws), "--label", "review", "--copy-mode", "full", "--tmp-root", str(tmp_root)],
+        )
+        gf_j = _parse_cli_json(out_gf, err_gf)
+        check(rc_gf == 0 and gf_j.get("ok") is True, f"Finding #6: Git full sandbox-init failed: rc={rc_gf}, j={gf_j}")
+        if gf_j.get("sandbox_workspace"):
+            sb_gf_ws = Path(gf_j["sandbox_workspace"])
+            check(
+                (sb_gf_ws / "src" / "build" / "gen.py").is_file(),
+                "Finding #6: Git full sandbox-init dropped Git-tracked src/build/gen.py",
+            )
+            check(not (sb_gf_ws / ".git").exists(), "Git full sandbox-init failed to exclude .git")
+            check(
+                not (sb_gf_ws / "node_modules" / "ignored.js").exists(),
+                "Git full sandbox-init failed to exclude untracked node_modules/",
+            )
+            (git_ws / "src" / "build" / "gen.py").write_text("VALUE = 99\n", encoding="utf-8")
+            rc_gfc, out_gfc, err_gfc = _run_guard_cli(
+                rev_p,
+                [
+                    "sandbox-clean",
+                    "--sandbox", gf_j["sandbox_root"],
+                    "--workspace", str(git_ws),
+                    "--expect-fp", gf_j["baseline_fingerprint"],
+                    "--tmp-root", str(tmp_root),
+                ],
+            )
+            check(
+                rc_gfc == 2
+                and _parse_cli_json(out_gfc, err_gfc).get("status") == "WORKSPACE_DRIFT"
+                and not Path(gf_j["sandbox_root"]).exists(),
+                f"Git sandbox-clean drift detection failed: rc={rc_gfc}, out={out_gfc!r}",
+            )
+
+        # --- Finding #7: vault-init under 0o555 ~/.config/waa-engineering (zero target creation) & symlinked ~/.config ---
+        home_ro = td_p / "home_ro"
+        ro_cfg_dir = home_ro / ".config" / "waa-engineering"
+        ro_cfg_dir.mkdir(parents=True)
+        ro_target = td_p / "vault_ro_should_not_exist"
+        os.chmod(ro_cfg_dir, 0o555)
+        try:
+            rc_ro, out_ro, err_ro = _run_guard_cli(
+                evo_p, ["vault-init", "--target-dir", str(ro_target)], home_dir=home_ro
+            )
+            ro_j = _parse_cli_json(out_ro, err_ro)
+            check(
+                rc_ro == 2 and ro_j.get("status") == "VAULT_BLOCKED_EPERM" and not ro_target.exists(),
+                f"Finding #7a: 0o555 config dir must refuse VAULT_BLOCKED_EPERM without creating target: rc={rc_ro}, j={ro_j}, exists={ro_target.exists()}",
+            )
+        finally:
+            os.chmod(ro_cfg_dir, 0o755)
+
+        home_sym = td_p / "home_sym"
+        home_sym.mkdir()
+        ext_cfg = td_p / "ext_cfg"
+        ext_cfg.mkdir()
+        os.symlink(str(ext_cfg), str(home_sym / ".config"))
+        sym_target = td_p / "vault_sym_should_not_exist"
+        rc_sy, out_sy, err_sy = _run_guard_cli(
+            evo_p, ["vault-init", "--target-dir", str(sym_target)], home_dir=home_sym
+        )
+        sy_j = _parse_cli_json(out_sy, err_sy)
+        check(
+            rc_sy == 2 and "SYMLINK" in str(sy_j.get("status", "")) and not sym_target.exists(),
+            f"Finding #7b: symlinked ~/.config not refused cleanly: rc={rc_sy}, j={sy_j}, exists={sym_target.exists()}",
+        )
+
+        # --- Real CLI vault-init (4 branches + --allow-rebind), vault-capture (--dry-run + #10), vault-status (#8), vault-archive (--recover-only + #11 duplicate --card) ---
+        fake_home = td_p / "home1"
+        fake_home.mkdir()
+        vault1 = td_p / "vault1"
+        vault2 = td_p / "vault2"
+
+        rc, out, err = _run_guard_cli(evo_p, ["vault-init", "--target-dir", str(vault1)], home_dir=fake_home)
+        vi1 = _parse_cli_json(out, err)
+        check(rc == 0 and vi1.get("branch") == "POINTER_ABSENT" and vi1.get("readback_verified") is True, f"CLI vault-init B1 failed: rc={rc}, j={vi1}")
+
+        rc, out, err = _run_guard_cli(evo_p, ["vault-init", "--target-dir", str(vault1)], home_dir=fake_home)
+        vi2 = _parse_cli_json(out, err)
+        check(rc == 0 and vi2.get("branch") == "SAME_CANONICAL_DIR" and vi2.get("pointer_untouched") is True, f"CLI vault-init B2 failed: rc={rc}, j={vi2}")
+
+        ptr_file = fake_home / ".config" / "waa-engineering" / "loop_root"
+        ptr_v1 = ptr_file.read_text(encoding="utf-8")
+        rc, out, err = _run_guard_cli(evo_p, ["vault-init", "--target-dir", str(vault2)], home_dir=fake_home)
+        check(
+            rc == 2
+            and _parse_cli_json(out, err).get("status") == "DIFFERENT_CANONICAL_DIR"
+            and ptr_file.read_text(encoding="utf-8") == ptr_v1,
+            f"CLI vault-init B3 without --allow-rebind failed: rc={rc}, out={out!r}",
+        )
+
+        # --allow-rebind switches pointer to vault2, then switches back to vault1
+        rc, out, err = _run_guard_cli(
+            evo_p, ["vault-init", "--target-dir", str(vault2), "--allow-rebind"], home_dir=fake_home
+        )
+        check(
+            rc == 0 and Path(ptr_file.read_text(encoding="utf-8").strip()).resolve() == vault2.resolve(),
+            f"CLI vault-init --allow-rebind to vault2 failed: rc={rc}, out={out!r}",
+        )
+        rc, _, _ = _run_guard_cli(
+            evo_p, ["vault-init", "--target-dir", str(vault1), "--allow-rebind"], home_dir=fake_home
+        )
+        check(
+            rc == 0 and Path(ptr_file.read_text(encoding="utf-8").strip()).resolve() == vault1.resolve(),
+            "CLI vault-init --allow-rebind back to vault1 failed",
+        )
+
+        # Branch 4 malformed pointer
+        fake_home_bad = td_p / "home_bad"
+        (fake_home_bad / ".config" / "waa-engineering").mkdir(parents=True)
+        bad_ptr = fake_home_bad / ".config" / "waa-engineering" / "loop_root"
+        bad_ptr.write_text("line1\nline2\n", encoding="utf-8")
+        rc, out, err = _run_guard_cli(evo_p, ["vault-init", "--target-dir", str(vault2)], home_dir=fake_home_bad)
+        check(
+            rc == 2
+            and _parse_cli_json(out, err).get("status") == "INVALID_OR_UNREADABLE"
+            and bad_ptr.read_text(encoding="utf-8") == "line1\nline2\n",
+            f"CLI vault-init B4 malformed pointer failed: rc={rc}, out={out!r}",
+        )
+
+        # Finding #10 + --dry-run: block 13-line unfenced Python function with blank lines; allow snake_case prose
+        unfenced_py_dump = (
+            "def process_order(items, tax_rate):\n"
+            "    total = 0\n"
+            "    for item in items:\n"
+            "        price = item['price']\n"
+            "        qty = item['qty']\n"
+            "\n"
+            "        subtotal = price * qty\n"
+            "        total += subtotal\n"
+            "\n"
+            "    tax = total * tax_rate\n"
+            "    grand_total = total + tax\n"
+            "    return round(grand_total, 2)\n"
+            "result = process_order([], 0.1)\n"
+        )
+        card_with_dump = _make_valid_f_card("F-20261223-ab99") + "\n" + unfenced_py_dump
+        rc_dr_bad, out_dr_bad, err_dr_bad = _run_guard_cli(
+            cap_p,
+            ["vault-capture", "--dry-run", "--topic", "code-dump", "--card-stdin"],
+            stdin_text=card_with_dump,
+            home_dir=fake_home,
+        )
+        check(
+            rc_dr_bad == 2 and _parse_cli_json(out_dr_bad, err_dr_bad).get("status") == "REDACTION_VIOLATION",
+            f"Finding #10: vault-capture --dry-run failed to block 13-line unfenced Python function: rc={rc_dr_bad}, out={out_dr_bad!r}",
+        )
+
+        rc_dr_ok, out_dr_ok, err_dr_ok = _run_guard_cli(
+            cap_p,
+            ["vault-capture", "--dry-run", "--topic", "save-bug", "--card-stdin"],
+            stdin_text=_make_valid_f_card("F-20261223-ab12", extra_line="涉及 token: authentication_flow_validation。"),
+            home_dir=fake_home,
+        )
+        dr_ok_j = _parse_cli_json(out_dr_ok, err_dr_ok)
+        check(
+            rc_dr_ok == 0 and dr_ok_j.get("vault_io") is False,
+            f"CLI vault-capture --dry-run valid card failed: rc={rc_dr_ok}, j={dr_ok_j}",
+        )
+
+        # Live persist via CLI + duplicate 3-segment ID collision
+        rc_vc, out_vc, err_vc = _run_guard_cli(
+            cap_p,
+            ["vault-capture", "--topic", "save-bug", "--card-stdin"],
+            stdin_text=_make_valid_f_card("F-20261223-ab12"),
+            home_dir=fake_home,
+        )
+        vc_j = _parse_cli_json(out_vc, err_vc)
+        check(rc_vc == 0 and vc_j.get("readback_verified") is True, f"CLI vault-capture live failed: rc={rc_vc}, j={vc_j}")
+
+        rc_dup, out_dup, err_dup = _run_guard_cli(
+            cap_p,
+            ["vault-capture", "--topic", "other-topic", "--card-stdin"],
+            stdin_text=_make_valid_f_card("F-20261223-ab12"),
+            home_dir=fake_home,
+        )
+        check(
+            rc_dup == 2 and _parse_cli_json(out_dup, err_dup).get("status") == "DUPLICATE_CARD_ID",
+            f"CLI vault-capture duplicate ID collision failed: rc={rc_dup}, out={out_dup!r}",
+        )
+
+        # Finding #8: E-* with 6-run Markdown table under 结果与决定, zero-indent YAML list, backtick/compact 结案
+        e_dir = vault1 / "03-演进记录"
+        (e_dir / "E-20261223-op01-open.md").write_text(
+            _make_valid_e_record("E-20261223-op01", [], status="待复核"), encoding="utf-8"
+        )
+        (e_dir / "E-20261223-op02-open2.md").write_text(
+            _make_valid_e_record("E-20261223-op02", [], status="待真实验证"), encoding="utf-8"
+        )
+        e_close_with_table = (
+            "---\n"
+            '格式: "演进记录/1"\n'
+            '编号: "E-20261223-cl01"\n'
+            '日期: "2026-12-23"\n'
+            "归结卡片: []\n"
+            '对象: "Review"\n'
+            '决定: "制作候选"\n'
+            '状态: "已验证"\n'
+            "---\n\n"
+            "# 6 次回放通过并结案两项历史未完结记录\n\n"
+            "- 来源：结案 `E-20261223-op01`，同时结案E-20261223-op02。\n"
+            "- 事实与反例：已有隔离实测证据；若保护题回退则推翻判断。\n"
+            "- 最小处置：保留隔离校验逻辑，不动其他层。\n"
+            "- 验证（只填本次适用的一档；免改或仅转交项目填不适用）：新增门槛（6 次）。\n"
+            "- 结果与决定：采用生效，新会话独立验收通过，对比表如下：\n"
+            "| 题目与预期 | 基线实际结果与证据 | 候选版实际结果与证据 | 差异与复测结果 |\n"
+            "|---|---|---|---|\n"
+            "| 原题 | 基线漏检 | 候选拦截 | 通过 |\n"
+            "| 未见过的相似新题 | 基线漏检 | 候选拦截 | 通过 |\n"
+            "| 保护题 | 正常 | 正常 | 零回退 |\n"
+        )
+        (e_dir / "E-20261223-cl01-close.md").write_text(e_close_with_table, encoding="utf-8")
+        (e_dir / "E-20261223-wt01-watch.md").write_text(
+            _make_valid_e_record("E-20261223-wt01", [], status="暂缓"), encoding="utf-8"
+        )
+        e_zero_indent_list = (
+            "---\n"
+            '格式: "演进记录/1"\n'
+            '编号: "E-20261223-in01"\n'
+            '日期: "2026-12-23"\n'
+            "归结卡片:\n"
+            '- "F-20261223-ab12"\n'
+            '对象: "项目"\n'
+            '决定: "不改"\n'
+            '状态: "已归结免改"\n'
+            "---\n\n"
+            "# 归结卡片零缩进 YAML 列表格式校验\n\n"
+            "- 来源：归结本地经验卡。\n"
+            "- 事实与反例：单仓问题；复发两次则推翻。\n"
+            "- 最小处置：转交项目补测试。\n"
+            "- 验证（只填本次适用的一档；免改或仅转交项目填不适用）：不适用。\n"
+            "- 结果与决定：预期保持精简，已核对不改。\n"
+        )
+        (e_dir / "E-20261223-in01-interrupted.md").write_text(e_zero_indent_list, encoding="utf-8")
+
+        rc_vs, out_vs, err_vs = _run_guard_cli(evo_p, ["vault-status"], home_dir=fake_home)
+        vs_j = _parse_cli_json(out_vs, err_vs)
+        check(
+            rc_vs == 0 and vs_j.get("writes_performed") == 0 and vs_j.get("corrupt_e_records") == [],
+            f"Finding #8: CLI vault-status rejected valid 6-run table or zero-indent list: rc={rc_vs}, j={vs_j}",
+        )
+        closed_ids = [item.get("id") for item in vs_j.get("closed_open_e", [])]
+        watch_ids = [item.get("id") for item in vs_j.get("watch_deferred_e", [])]
+        interrupted_ids = [item.get("id") for item in vs_j.get("interrupted_archiving", [])]
+        check(
+            "E-20261223-op01" in closed_ids and "E-20261223-op02" in closed_ids,
+            f"Finding #8: vault-status failed to close backtick/compact 结案 IDs: {closed_ids}",
+        )
+        check("E-20261223-wt01" in watch_ids, f"vault-status missed 暂缓 watch record: {watch_ids}")
+        check(
+            "F-20261223-ab12" in interrupted_ids,
+            f"Finding #8: vault-status missed zero-indent YAML list interrupted card: {interrupted_ids}",
+        )
+
+        # vault-archive --recover-only via real CLI
+        f1_name = vc_j["filename"]
+        rc_rec, out_rec, err_rec = _run_guard_cli(
+            evo_p,
+            ["vault-archive", "--recover-only", "--e-id", "E-20261223-in01", "--card", f1_name],
+            home_dir=fake_home,
+        )
+        check(
+            rc_rec == 0
+            and not (vault1 / "01-待复盘" / f1_name).exists()
+            and (vault1 / "02-已归结" / f1_name).is_file(),
+            f"CLI vault-archive --recover-only failed: rc={rc_rec}, out={out_rec!r}, err={err_rec!r}",
+        )
+
+        # Finding #11: vault-archive 异内容 halt + duplicate `--card F1 --card F1` cleanly archives once (rc=0)
+        rc_vc2, out_vc2, err_vc2 = _run_guard_cli(
+            cap_p,
+            ["vault-capture", "--topic", "archive-test", "--card-stdin"],
+            stdin_text=_make_valid_f_card("F-20261223-cd34"),
+            home_dir=fake_home,
+        )
+        vc2_j = _parse_cli_json(out_vc2, err_vc2)
+        check(rc_vc2 == 0, f"Second card capture failed: rc={rc_vc2}, j={vc2_j}")
+        f2_name = vc2_j["filename"]
+        conflict_dest = vault1 / "02-已归结" / f2_name
+        conflict_dest.write_text("DIFFERENT_CONTENT_CONFLICT\n", encoding="utf-8")
+
+        e_arch_name = "E-20261223-ar01-done.md"
+        e_arch_text = _make_valid_e_record("E-20261223-ar01", ["F-20261223-cd34"], status="已归结免改")
+        rc_col, out_col, err_col = _run_guard_cli(
+            evo_p,
+            ["vault-archive", "--e-filename", e_arch_name, "--e-stdin", "--card", f2_name],
+            stdin_text=e_arch_text,
+            home_dir=fake_home,
+        )
+        check(
+            rc_col == 2
+            and _parse_cli_json(out_col, err_col).get("status") == "ARCHIVE_CONTENT_COLLISION"
+            and (vault1 / "01-待复盘" / f2_name).is_file()
+            and not (e_dir / e_arch_name).exists(),
+            f"CLI vault-archive 异内容 halt failed: rc={rc_col}, out={out_col!r}",
+        )
+
+        os.unlink(conflict_dest)
+        rc_dup_va, out_dup_va, err_dup_va = _run_guard_cli(
+            evo_p,
+            [
+                "vault-archive",
+                "--e-filename", e_arch_name,
+                "--e-stdin",
+                "--card", f2_name,
+                "--card", f2_name,
+            ],
+            stdin_text=e_arch_text,
+            home_dir=fake_home,
+        )
+        check(
+            rc_dup_va == 0
+            and (e_dir / e_arch_name).is_file()
+            and not (vault1 / "01-待复盘" / f2_name).exists()
+            and (vault1 / "02-已归结" / f2_name).is_file(),
+            f"Finding #11: CLI vault-archive duplicate --card failed: rc={rc_dup_va}, out={out_dup_va!r}, err={err_dup_va!r}",
+        )
+
+    # Confirm 100% ephemeral /tmp cleanup & zero repo fingerprint drift
+    check(td_path_str is not None and not os.path.exists(td_path_str), f"Ephemeral /tmp dir not cleaned: {td_path_str}")
+    post_repo_fp = compute_fingerprint(REPO_ROOT)
+    check(
+        post_repo_fp == pre_repo_fp,
+        f"Repo fingerprint drifted during Suite 11: pre={pre_repo_fp!r} != post={post_repo_fp!r}",
+    )
+
+    return errors
+
+
+# ---------------------------------------------------------------------------
 # Runner & CLI
 # ---------------------------------------------------------------------------
 
 
 SUITES: Tuple[Tuple[int, str, Callable[[Dict[str, bytes]], List[str]]], ...] = (
-    (1, "Repo Inventory & skills/ Pure-Instruction Boundary", suite_1_repo_inventory),
+    (1, "Repo Inventory, skills/ Boundary & waa_guard.py Byte/AST Audit", suite_1_repo_inventory),
     (2, "Entry Byte Budgets & README.md Exact Metric Parity", suite_2_entry_budgets_and_readme_parity),
     (3, "Frontmatter & Codex openai.yaml Locks", suite_3_frontmatter_and_codex_locks),
     (4, "Markdown Links, Anchors & upstream-sync.md §2.1a Integrity", suite_4_links_anchors_and_index),
@@ -1809,19 +3145,20 @@ SUITES: Tuple[Tuple[int, str, Callable[[Dict[str, bytes]], List[str]]], ...] = (
     (6, "Third-Party Notices & Upstream Baseline Parity", suite_6_third_party_notices_parity),
     (7, "Dual-Zone doc-vibe-map Hygiene (README.md & docs/使用教程.md)", suite_7_doc_vibe_map_hygiene),
     (8, "Manual-Lock Prompt Prefix & Tutorial Safety", suite_8_manual_prompt_and_tutorial_safety),
-    (9, "Cross-Skill Hardened Contract Parity (All 25 Findings)", suite_9_cross_skill_hardened_contracts),
+    (9, "Cross-Skill Hardened & Option A Contract Parity", suite_9_cross_skill_hardened_contracts),
     (10, "In-Memory Fingerprint & Negative-Control Self-Tests", suite_10_self_tests),
+    (11, "waa_guard.py Behavioral, Role-Lock & Isolated /tmp Suite", suite_11_waa_guard_behavioral_and_isolation),
 )
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Read-only contract & canonical fingerprint verifier for waa-engineering."
+        description="Contract, waa_guard.py behavioral & canonical fingerprint verifier for waa-engineering."
     )
     parser.add_argument(
         "--self-test",
         action="store_true",
-        help="Run full in-memory unit & negative-control self-tests plus all 10 live repo suites.",
+        help="Run full in-memory unit & negative-control self-tests plus all 11 live repo suites.",
     )
     parser.add_argument(
         "--fingerprint",
@@ -1873,7 +3210,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     status_word = "PASS" if overall_ok else "FAIL"
     print(
         f"Summary: {status_word} ({passed_suites}/{len(SUITES)} suites passed, "
-        f"{len(raw_map)} repo files checked, {yaml_mode}, zero disk writes)"
+        f"{len(raw_map)} repo files checked, {yaml_mode}, zero repo writes & zero /tmp leftovers)"
     )
     return 0 if overall_ok else 1
 
