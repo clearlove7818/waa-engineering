@@ -1,6 +1,6 @@
 interface:
   display_name: "waa Engineering Capture"
   short_description: "Manual sanitized engineering lesson and pattern capture"
-  default_prompt: "Use $waa-engineering-capture to capture one sanitized engineering lesson or validated collaboration pattern into 01-待复盘/."
+  default_prompt: "Use $waa-engineering-capture to draft one sanitized engineering lesson or validated collaboration pattern (saving into 01-待复盘/ only when explicitly requested)."
 policy:
   allow_implicit_invocation: false

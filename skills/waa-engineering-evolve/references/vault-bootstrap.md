@@ -7,7 +7,12 @@ Load ONLY for **Route D (First-Time Private Library Bootstrap)** when the user e
 ## Canonical Path Normalization & Four-Branch `loop_root` Binding Protection
 
 Before touching `~/.config/waa-engineering/loop_root` (or an explicitly specified isolated test pointer path during testing):
-- **Canonical absolute-path normalization**: expand any leading `~`, resolve `.` / `..`, and normalize to a canonical absolute path (resolving symlinks on any existing path prefix) for **both** `<target_dir>` and any single-line existing pointer path before comparing Branch 2 vs Branch 3. Never compare raw unnormalized strings.
+- **Input validation & forbidden-overlap rejection**:
+  - Require a single non-empty path line for both `<target_dir>` and any existing pointer content; reject empty/whitespace-only text, multi-line text, control characters (`\x00`–`\x1f`, `\x7f`), and relative paths (except a leading `~/...` expanded to `$HOME/...`).
+  - After canonical normalization, reject any `<target_dir>` overlapping (inside, equal to, or an ancestor containing) a Git repository (`.git`), an installed skill directory (e.g., containing `SKILL.md`), or `~/.config/waa-engineering/` — **STOP immediately** with zero writes and ask the user for a clean private directory.
+- **Canonical absolute-path normalization & symlink containment**:
+  - Expand any leading `~` to `$HOME`, resolve `.` / `..`, and normalize to a canonical absolute path (resolving symlinks on any existing path prefix) for **both** `<target_dir>` and any valid single-line existing pointer path before comparing Branch 2 vs Branch 3. Never compare raw unnormalized strings.
+  - Enforce `lstat` / `O_NOFOLLOW` containment on `<target_dir>`, its 4 subdirectories (`01-待复盘/`, `02-已归结/`, `03-演进记录/`, `模板/`), starter files, and the pointer file so no symlink or dangling symlink escapes `<target_dir>` or redirects writes outside it; on any dangling-symlink or escape detection, **STOP immediately** with zero writes and report the blocker.
 - **Sandbox / permission denial halt branch**: if host sandbox or OS permissions block inspecting or writing the pointer file, or block creating subdirectories/starter files under `<target_dir>`, **STOP immediately**—leave any existing pointer file and directories 100% untouched, do NOT write to an alternate path or retry via workarounds, and report the exact platform restriction and untouched state.
 
 Inspect the existing pointer file across **all 4 explicit branches**:
@@ -22,6 +27,6 @@ Inspect the existing pointer file across **all 4 explicit branches**:
    - Applies ONLY when the existing pointer file is readable, parses cleanly as one non-empty path line, and its canonical path differs from the canonical `<target_dir>`.
    - **Preserve the existing pointer binding 100% untouched!** Never automatically overwrite an existing `loop_root` binding merely because the user authorized initializing a new `<target_dir>` (you may non-destructively initialize `<target_dir>` if requested, or pause before rebinding, while keeping the existing pointer file unchanged and reading it back to confirm).
    - Switching `loop_root` to a different directory requires separate **explicit user authorization to switch/rebind (`明确授权切换绑定`)**. Report the preserved binding clearly per [SKILL.md §7](../SKILL.md).
-4. **Pointer is empty, multi-line, malformed, unreadable, or sandbox-blocked (`空 / 多行 / 格式异常 / 不可读或沙箱拒读`)**:
-   - Applies whenever the existing pointer file is empty/whitespace-only, contains multiple non-empty lines, holds malformed/non-path text, or cannot be read/confirmed due to I/O or sandbox restrictions.
+4. **Pointer is empty, multi-line, relative, control-char, malformed, unreadable, or sandbox-blocked (`空 / 多行 / 相对或异常路径 / 格式异常 / 不可读或沙箱拒读`)**:
+   - Applies whenever the existing pointer file is empty/whitespace-only, contains multiple non-empty lines, holds a relative path (other than leading `~/...`), control characters, or malformed/non-path text, or cannot be read/confirmed due to I/O or sandbox restrictions.
    - **Never overwrite or delete** the pointer file; leave the pointer file and directories untouched and report the exact anomaly explicitly per [SKILL.md §7](../SKILL.md).

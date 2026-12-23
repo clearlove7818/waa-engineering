@@ -17,13 +17,13 @@ Before planning structural changes, silently check for existing `GLOSSARY.md` (o
 
 ## 3. Dependency-Calibrated Seams & Private Internal Seams
 
-Introduce an external interface seam or adapter ONLY when `>= 2` concrete implementations exist or are immediately needed. Calibrate seams by dependency category:
-- **`in-process`**: merge directly without an artificial adapter.
-- **`local-substitutable`**: use a private internal seam with a local test stand-in.
-- **`remote-owned`**: use ports & adapters across the network boundary.
-- **`true external`**: use an injected port with an isolated test mock.
+Introduce an external interface seam or adapter ONLY when `>= 2` concrete production implementations exist or are immediately needed — **explicitly carving out** `remote-owned` / `true external` boundary ports (1 production adapter across the network/third-party boundary + an isolated test double), which are exempt from the `>= 2` production-implementations gate. Calibrate seams by dependency category:
+- **`in-process`［`纯内存直合`］**: merge directly without an artificial adapter.
+- **`local-substitutable`［`本地替身可测（内部缝）`］**: use a private internal seam with a local test stand-in.
+- **`remote-owned`［`内部跨网服务（端口适配）`］**: use ports & adapters across the network boundary (1 production adapter + isolated test double allowed).
+- **`true external`［`外部三方依赖（隔离 Mock）`］**: use an injected port with an isolated test mock (1 production adapter + isolated test double allowed).
 
-Keep **internal test seams private**: never expose internal test seams on a module's public interface, and reject single-implementation pass-through ports.
+Keep **internal test seams private**: never expose internal test seams on a module's public interface, and reject single-implementation pass-through ports — **exempting** legitimate `remote-owned` / `true external` boundary ports above.
 
 ## 4. Design It Twice (Zero-Subagent Default)
 

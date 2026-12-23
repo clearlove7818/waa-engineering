@@ -1,17 +1,17 @@
 # Evolve Reference: Private Vault Retrospective (`私库卡片复盘`)
 
-Load ONLY for **Route A (Private Vault Retrospective)** when the user explicitly invokes `waa-engineering-evolve` to inspect `01-待复盘/` and open `03-演进记录/` (or user-supplied sanitized materials). Inherits all entry gates, duty floors, `无法读取` vs `空库` rules, untrusted-data boundaries, and immutability from [SKILL.md §1–§2](../SKILL.md).
+Load as the active workflow ONLY for **Route A (Private Vault Retrospective)** when the user explicitly invokes `waa-engineering-evolve` to inspect `01-待复盘/` and open `03-演进记录/` (or user-supplied sanitized materials) (read-only target-data inspection under Route B [upstream-sync.md](upstream-sync.md) State 1 #3 does not activate Route A or any vault read). Inherits all entry gates, duty floors, `无法读取` vs `空库` / `无待办（含 N 条暂缓观察项）` rules, untrusted-data boundaries, 3-point `E-*` integrity & closure/`暂缓` rules, and immutability from [SKILL.md §1–§2](../SKILL.md).
 
-## 1. Physical Folder Triage & Inline Interrupted-Archiving Check
+## 1. Physical Folder Triage, Open `E-*` Supersession & Interrupted-Archiving Check
 
-- **Physical queue first (ZERO YAML queue deduction)**:
-  - Read frontmatter headers of `03-演进记录/E-*.md` first to surface open records (`状态: 待复核` / `待真实验证`) AND collect every 3-segment `F-*` `编号` listed in `归结卡片`.
-  - Pending cards are strictly the `F-*` files physically present in `<loop_root>/01-待复盘/`. Skip `02-已归结/` during routine retrospectives unless tracing a specific ID or running read-only archiving pre-checks. Read non-citing historical bodies on demand only when relevant to the current judgment or user focus.
-- **Mandatory inline interrupted-archiving & corrupt-`E-*` 3-point check** *(runs during read-only Route A without loading [vault-archiving.md](vault-archiving.md))*:
-  - Whenever a `01-待复盘/F-*` card's 3-segment `编号` appears in any `03-演进记录/E-*.md` `归结卡片`, **read that citing `E-*` in full** to verify all 3 criteria:
-    1. Valid 7-key `演进记录/1` frontmatter: `格式: "演进记录/1"`, `编号` matching filename `E-YYYYMMDD-<shortid>`, valid `日期`, `归结卡片` containing target `F-*` ID, exact enums (`对象` in `项目/宿主/Engineering/Review/Capture/Evolve`; `决定` in `不改/观察/转交项目/制作候选`; `状态` in `已归结免改/待复核/暂缓/待真实验证/已验证/已回退`);
-    2. Complete non-truncated `# ` heading + all 5 required bullets (`来源`, `事实与反例`, `最小处置`, `验证`, `结果与决定`) with substantive content;
-    3. Clean disk read-back confirmation.
+- **Physical queue & readability first (ZERO YAML queue deduction)**:
+  - Scan `03-演进记录/E-*.md` frontmatter first to surface open (`状态: 待复核` / `待真实验证`) and watch (`状态: 暂缓`) records AND collect every 3-segment `F-*` `编号` listed in `归结卡片`.
+  - Pending cards are strictly the `F-*` files physically present in `<loop_root>/01-待复盘/`. Before analysis, verify each pending `01-待复盘/F-*` file is readable and non-truncated (valid `经验卡/1` frontmatter + body); if any `F-*` file is unreadable, 0-byte, or truncated/corrupt, preserve it untouched and report the corrupt-card blocker explicitly rather than guessing missing fields. Skip `02-已归结/` during routine retrospectives unless tracing a specific ID or running read-only archiving pre-checks. Read non-citing historical bodies on demand only when relevant to the current judgment or user focus.
+- **Open `E-*` supersession (`结案`) & `暂缓` watch surfacing**:
+  - Whenever any `03-演进记录/E-*.md` has `状态: 待复核` or `待真实验证`, inspect `- 来源：` lines of newer `状态: 已验证` / `已回退` / `已归结免改` records (verifying each candidate closing record with [SKILL.md §2](../SKILL.md)'s authoritative 3-point `E-*` integrity check): an open `E-*` counts as **active open** iff no newer confirmed-valid `E-*` cites `结案 E-YYYYMMDD-<shortid>` matching its 3-segment `编号`.
+  - Surface all confirmed `状态: 暂缓` watch records separately and cross-check their topics/layers against incoming `01-待复盘/F-*` cards to spot recurring signals. Apply [SKILL.md §2](../SKILL.md)'s strict `空库` vs `无待办（含 N 条暂缓观察项）` distinction.
+- **Mandatory inline interrupted-archiving & corrupt-`E-*` check** *(runs during read-only Route A without loading [vault-archiving.md](vault-archiving.md))*:
+  - Whenever a `01-待复盘/F-*` card's 3-segment `编号` appears in any `03-演进记录/E-*.md` `归结卡片`, **read that citing `E-*` in full** and apply [SKILL.md §2](../SKILL.md)'s authoritative 3-point `E-*` integrity check (verifying valid 7-key `演进记录/1` YAML with valid 3-segment `编号` matching filename prefix `E-YYYYMMDD-<shortid>` and target `F-*` ID in `归结卡片`, complete non-truncated `# ` heading + 5 substantive bullets, and clean disk read-back).
   - **Confirmed valid**: classify as **`上次归结中断待恢复（已存在演进记录 E-...，仅余移卡未完成）`**—never re-analyze as a new incident or create a duplicate `E-*`.
   - **Incomplete / malformed / corrupt**: **never** treat as valid, overwrite it, or move/remove the `01-待复盘/` original—preserve all originals untouched and report the corrupt-record blocker explicitly.
 
