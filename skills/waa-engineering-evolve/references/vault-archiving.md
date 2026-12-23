@@ -43,7 +43,10 @@ Load ONLY for **Route C (Closing/Archiving Cards & Writing `E-*` Records, or Rec
 
 ## 3. Four-Step Recoverable, Idempotent Archiving Protocol
 
-Execute strictly in order when the user authorizes closing/archiving cards or recovering interrupted moves (after confirming canonical `<loop_root>` containment via `lstat`/`O_NOFOLLOW` per [SKILL.md §2](../SKILL.md)):
+**Preferred deterministic guard (`scripts/waa_guard.py`)**: when Python 3 and shell execution are available, execute authorized archiving via `<this_skill_dir>/scripts/waa_guard.py`:
+- New `E-*` + card archiving: `python3 <this_skill_dir>/scripts/waa_guard.py vault-archive --e-filename <name> --e-stdin <<'EOF' ... EOF` (optionally pass `--card <F_FILE>` for explicit card targeting; omit `--card` to resolve by `归结卡片`).
+- Interrupted-move recovery only (existing confirmed-valid `E-*`): `python3 <this_skill_dir>/scripts/waa_guard.py vault-archive --recover-only --e-id <E-ID> --card <F_FILE>`.
+The guard deterministically enforces the physical caller-skill lock, canonical `lstat`/`O_NOFOLLOW` containment, 4-step collision pre-check, same-directory atomic publish + full read-back, and non-overwriting move (**NEVER** falling back to destructive `rm`/`unlink`). **Graceful inline fallback**: when Python 3 or shell execution is unavailable, execute Steps 1–4 below strictly in order (after confirming canonical `<loop_root>` containment via `lstat`/`O_NOFOLLOW` per [SKILL.md §2](../SKILL.md)):
 
 1. **Pre-check collisions — STRICTLY READ-ONLY (`0` writes, `0` moves, `0` deletes)**:
    - **NEVER** remove or move any file in `01-待复盘/` during collision pre-check, and **NEVER** remove a `01-待复盘/` original before a complete, valid `E-*` record citing its 3-segment `编号` is confirmed in `03-演进记录/` via full read-back.

@@ -1,10 +1,12 @@
 # Evolve Reference: First-Time Private Library Bootstrap & `loop_root` Binding Protection
 
-Load ONLY for **Route D (First-Time Private Library Bootstrap)** when the user explicitly requests or authorizes initializing a local private feedback library at a user-specified `<target_dir>` in the current message (e.g., `"/waa-engineering-evolve 在 <目标目录> 初始化经验库"`).
+Load ONLY for **Route D (First-Time Private Library Bootstrap)** when the user explicitly requests or authorizes initializing a local private feedback library at a user-specified `<target_dir>` in the current session (e.g., `"/waa-engineering-evolve 在 <目标目录> 初始化经验库"`, or an immediate plain-Chinese approval like `"初始化吧"` in the same uncompacted session after confirming `<target_dir>`).
 
-**Authorization floor**: NEVER invent `<target_dir>`, never choose a path inside a public business repository, and NEVER silently write `~/.config/waa-engineering/loop_root` without explicit current-message user authorization and a user-specified target directory. Authorizing bootstrap never waives the 5 non-overridable duty floors in [SKILL.md §1](../SKILL.md).
+**Authorization floor**: NEVER invent `<target_dir>`, never choose a path inside a public business repository, and NEVER silently write `~/.config/waa-engineering/loop_root` without explicit user authorization and a user-specified target directory (after `/compact`, re-confirm explicit current-turn authorization per [SKILL.md §1](../SKILL.md)). Authorizing bootstrap never waives the 5 non-overridable duty floors in [SKILL.md §1](../SKILL.md).
 
-## Canonical Path Normalization & Four-Branch `loop_root` Binding Protection
+## Deterministic Guard, Canonical Path Normalization & Four-Branch `loop_root` Protection
+
+- **Preferred deterministic guard (`scripts/waa_guard.py`)**: when Python 3 and shell execution are available, run `python3 <this_skill_dir>/scripts/waa_guard.py vault-init --target-dir <dir>` (enforces physical caller-skill lock, input/overlap/symlink containment, all 4 pointer branches below, create-only template copy, and read-back verification). Pass `--allow-rebind` **ONLY** after separate explicit user authorization to switch/rebind an existing different-directory `loop_root` (Branch 3). **Graceful inline fallback**: when Python 3 or shell execution is unavailable, execute the exact validation and 4-branch protocol below directly.
 
 Before touching `~/.config/waa-engineering/loop_root` (or an explicitly specified isolated test pointer path during testing):
 - **Input validation & forbidden-overlap rejection**:
